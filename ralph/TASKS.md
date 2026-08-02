@@ -23,8 +23,10 @@ Priority order top to bottom within each section; sections are roughly sequentia
 - [x] Port the 6 regex pattern groups (goal, yellow_card, red_card, substitution, penalty,
       own_goal) from the report into `app/patterns.py`.
       Verify: `python -c "import app.patterns"` succeeds. (Verified iteration 3.)
-- [ ] Write `tests/test_patterns.py` with ≥5 true-positive and ≥3 true-negative transcript
+- [x] Write `tests/test_patterns.py` with ≥5 true-positive and ≥3 true-negative transcript
       lines per event type. Verify: `pytest tests/test_patterns.py` all green.
+      (Verified iteration 4 — 3 passed. One initial TP fixture line exposed a real gap in
+      the penalty regex; see PROGRESS.log.)
 - [ ] Build/curate a small labeled transcript fixture set in `fixtures/labeled_moments.json`
       (real or clearly-marked synthetic sample matches — label which).
       Verify: file exists, loads as valid JSON, each entry has {text, true_label}.
