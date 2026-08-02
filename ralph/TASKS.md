@@ -75,11 +75,20 @@ Priority order top to bottom within each section; sections are roughly sequentia
       integration exists yet at all, so there's no real fallback logic being exercised.
       Re-verify this for real once Postgres/Chroma are actually wired in.)
 
-- [ ] Replace the placeholder hardcoded transcript in `analyze_match` with a real
-      transcript-fetching integration (TubePilot MCP / yt-dlp MCP per PRD §4), so the
-      endpoint reflects the actual video instead of two fixed lines. Currently the endpoint
-      contract (shape, status codes, summary math) is verified, but NOT the actual YouTube
-      integration claimed in the source report.
+- [x] Build a pluggable `TranscriptFetcher` interface in `app/transcript.py` (abstract
+      fetch(url) -> list[str] method) with a `SampleTranscriptFetcher` implementation for
+      tests/dev, and wire `analyze_match` to use it via dependency injection instead of an
+      inline hardcoded list.
+      Verify: unit tests inject a fake fetcher and confirm analyze_match uses its output.
+      (Verified iteration 18 — new test injects a FakeFetcher returning deliberately
+      different data from SampleTranscriptFetcher's output, confirms analyze_match reflects
+      it exactly. 4/4 analyze_match tests passed, full suite 13/13.)
+- [ ] Implement a REAL transcript fetcher (TubePilot MCP / yt-dlp MCP / YouTube Data API)
+      that actually retrieves commentary from a live YouTube URL. NOT achievable in this
+      sandbox: no MCP server infrastructure is running here, and youtube.com/googlevideo.com
+      are not in this environment's allowed network domains (only package registries are).
+      This needs either (a) a real MCP server connection in an environment that has one, or
+      (b) network access broadened to allow YouTube, run outside this sandbox.
 
 ## 3. Frontend
 - [x] Build `index.html` per PRD §6.3: URL input, "Detect Key Moments" button, search box,

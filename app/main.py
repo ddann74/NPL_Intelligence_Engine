@@ -7,11 +7,12 @@ import re
 import uuid
 from datetime import datetime, timezone
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from app.patterns import classify
+from app.transcript import SampleTranscriptFetcher, TranscriptFetcher
 
 APP_VERSION = "0.1.0-dev"  # NOT the source report's "3.0.0" — this is a fresh, verified build.
 
@@ -75,18 +76,19 @@ def _build_summary(moments: list[dict]) -> str:
     return f"{goals} goals | {cards} cards | {subs} substitutions | {len(moments)} total moments"
 
 
+# Dependency injection point: swap this for a real fetcher (TubePilot MCP, yt-dlp MCP,
+# etc.) once one exists. Tests override this via app.dependency_overrides — see
+# tests/test_analyze_match.py.
+def get_transcript_fetcher() -> TranscriptFetcher:
+    return SampleTranscriptFetcher()
+
+
 @app.post("/analyze_match", response_model=AnalyzeMatchResponse)
-def analyze_match(url: str):
+def analyze_match(url: str, fetcher: TranscriptFetcher = Depends(get_transcript_fetcher)):
     if not YOUTUBE_URL_RE.match(url):
         raise HTTPException(status_code=400, detail="url must be a valid YouTube video URL")
 
-    # Placeholder transcript until a real TubePilot/yt-dlp MCP integration exists (out of
-    # scope for this task — see ralph/TASKS.md; this task is only about the API contract).
-    # Using a couple of representative lines so the endpoint is exercisable end-to-end.
-    transcript_lines = [
-        "Payne scores from close range, what a finish!",
-        "Yellow card shown for the late challenge.",
-    ]
+    transcript_lines = fetcher.fetch(url)
 
     moments = []
     for i, line in enumerate(transcript_lines):

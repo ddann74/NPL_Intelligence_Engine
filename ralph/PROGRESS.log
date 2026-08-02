@@ -483,3 +483,31 @@ analyze_match with a real transcript-fetching integration." This is the biggest 
 gap — it requires either real MCP servers or network access to YouTube, neither of which
 this sandbox has. Splitting it next iteration into what's actually buildable here (a
 pluggable interface + tests) vs. what genuinely needs external access.
+
+=== Iteration 18 — 2026-08-02 ===
+Task: split original "replace hardcoded transcript" item into buildable-here work vs.
+genuinely-external work (TASKS.md line 70 area).
+
+Actions taken:
+- Created app/transcript.py: abstract TranscriptFetcher base class + SampleTranscriptFetcher
+  (explicitly documented as a stand-in, not a real integration).
+- Wired app/main.py's analyze_match to take the fetcher via FastAPI Depends(), defaulting
+  to SampleTranscriptFetcher, instead of an inline hardcoded list.
+- Added a real proof-of-wiring test: injects a FakeFetcher whose output is deliberately
+  different text from SampleTranscriptFetcher's, confirms analyze_match's response reflects
+  the injected data (not silently falling back to old hardcoded lines).
+- Split the remaining "real integration" work into its own explicit TASKS.md item, honestly
+  marked as NOT achievable in this sandbox (no MCP server infra, no network access to
+  youtube.com/googlevideo.com — only package registries are allowed here).
+
+Verification actually run:
+    pytest tests/test_analyze_match.py -v -> 4 passed (including the new injection test)
+    pytest -v (full suite) -> 13 passed, 4 warnings (pre-existing httpx deprecation only)
+
+Status: TASK VERIFIED AND CHECKED OFF (the buildable half). The real-integration half
+remains explicitly unchecked and will stay that way until this project runs somewhere with
+actual MCP server access or broadened network permissions — a human needs to do that part,
+not this loop.
+
+Next unchecked task: "Extend scripts/bench.py to also benchmark /analyze_match and
+/search_key_moments... and add real process memory measurement." (TASKS.md #4)
