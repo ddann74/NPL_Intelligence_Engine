@@ -1,8 +1,12 @@
 # Manual Tests — index.html
 
-Automated Playwright/Selenium smoke tests weren't feasible in the sandbox this was built in
-(no headless browser binaries available / network restricted to package registries). What
-WAS verified automatically:
+Automated Playwright/Selenium smoke tests were attempted and confirmed not feasible in this
+sandbox (not just assumed): `pip install playwright` succeeds, but `playwright install
+chromium` fails with `Error: Download failed: server returned code 403 body 'Host not in
+allowlist: cdn.playwright.dev'` — this environment's network egress only allows package
+registries (PyPI, npm, etc.), not browser-binary CDNs. Confirmed 2026-08-02.
+
+What WAS verified automatically:
 - All required element ids present (url-input, detect-btn, search-input, search-btn,
   sample-btn, clear-btn, moment-list, empty-state, status-banner, summary-line).
 - Embedded JS passes `node --check` (syntax valid).

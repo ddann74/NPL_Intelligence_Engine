@@ -593,3 +593,28 @@ Next unchecked task: "Only after all boxes above are checked: mark v1 as done in
 with links to evidence." Not yet — several boxes remain (real GH Actions confirmation, real
 transcript integration, two frontend manual-browser tests). This last task stays unchecked
 until those are genuinely done, per its own stated condition.
+
+=== Iteration 22 — 2026-08-02 ===
+Task: attempt to make the two frontend manual-test items (TASKS.md lines ~84-85) actually
+automatable, rather than assuming it's impossible.
+
+Actions taken:
+- pip install playwright -> succeeded (PyPI is an allowed domain).
+- playwright install chromium -> FAILED with a concrete, specific error: "Download failed:
+  server returned code 403 body 'Host not in allowlist: cdn.playwright.dev'".
+
+Verification actually run: the above two commands, real output captured, not assumed.
+
+Status: NO TASK CHECKED OFF this iteration — this was a genuine attempt that confirmed the
+existing "not feasible in this sandbox" note with concrete evidence instead of an assumption.
+Updated MANUAL_TESTS.md to cite the exact error instead of a general "no headless browser
+available" claim, so a future reader (or a Ralph iteration in a different environment) knows
+precisely what to unblock (network egress to cdn.playwright.dev, or an environment with a
+pre-installed browser).
+
+The two frontend tasks remain correctly UNCHECKED and blocked pending either broadened
+network access or a human running the 6 steps in MANUAL_TESTS.md by hand.
+
+Next: rather than continue searching for ways around blocked external-access tasks, doing a
+full clean-room re-validation of everything checked off so far, to catch any drift before
+closing out this session's iterations.
