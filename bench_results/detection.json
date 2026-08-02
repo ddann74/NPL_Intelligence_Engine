@@ -5,24 +5,24 @@
   },
   "results": {
     "goal": {
-      "tp": 4,
-      "fp": 3,
-      "fn": 1,
-      "precision": 0.571,
-      "recall": 0.8,
-      "f1": 0.667,
+      "tp": 5,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
       "f1_target": 0.85,
-      "meets_target": false
+      "meets_target": true
     },
     "yellow_card": {
-      "tp": 2,
-      "fp": 1,
-      "fn": 1,
-      "precision": 0.667,
-      "recall": 0.667,
-      "f1": 0.667,
+      "tp": 3,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
       "f1_target": 0.8,
-      "meets_target": false
+      "meets_target": true
     },
     "red_card": {
       "tp": 3,

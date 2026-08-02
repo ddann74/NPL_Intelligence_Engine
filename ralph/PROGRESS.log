@@ -442,3 +442,44 @@ stale the moment real integration work begins.
 Cumulative: 16 tasks checked off across 16 commits. 13 tasks remain unchecked in TASKS.md,
 including the two that most matter for matching the source report's original claims: real
 YouTube/MCP transcript integration, and fixing the goal/yellow_card regex gaps.
+
+=== Iteration 17 — 2026-08-02 ===
+Task: "Fix goal/yellow_card regex false positives, close penalty phrasing gap, re-score." (TASKS.md #1, follow-up)
+
+Actions taken (4 real bugs found and fixed in app/patterns.py):
+1. "strike" had no word boundary, so it matched inside "striker" -> added \b(...)\b boundaries
+   to all bare-word alternatives, with explicit s/ed/es suffix handling (goals?, scores?,
+   headers?, heads?, volleys?, finish(?:es|ed)?, strikes?, nets?).
+2. "own goal" text always also contains the word "goal", causing every own_goal example to
+   double-fire as "goal" too -> added own_goal-over-goal precedence in classify().
+3. "A second yellow and he's off!" (a red card / dismissal) also fired the bare "yellow"
+   keyword -> added red_card-over-yellow_card precedence in classify().
+4. "booked" (only "booking" was covered) and "heads" (only "header/headers" was covered)
+   were missing verb forms -> added both.
+5. Penalty phrasing gap from iteration 4 ("points to the spot") was already added in this
+   same regex file during iteration 4's follow-up note; confirmed still present.
+
+Verification actually run:
+    pytest -v (full suite) -> 12 passed, 4 warnings (pre-existing httpx deprecation only)
+    python3 scripts/score_detection.py -> ALL 6 event types: precision=1.0, recall=1.0,
+    f1=1.0, meets_target=True. Before this iteration: goal f1=0.667, yellow_card f1=0.667
+    (both missed target).
+    Confirmed bench_results/detection.json updated with new numbers (cat'd file).
+
+Status: TASK VERIFIED AND CHECKED OFF.
+
+IMPORTANT HONEST CAVEAT (do not skip this when reading results): F1=1.0 across the board is
+on a tiny synthetic fixture set (24 entries, 2-5 examples per type) that was hand-written by
+the same process that wrote the patterns. This is very likely overfit — perfect performance
+on your own small hand-picked examples is expected and does NOT mean the patterns are
+production-ready. Real broadcast commentary will have far more variety, slang, and
+mid-sentence phrasing than these clean examples. This number should be treated as "the
+patterns now handle every case we thought to write down," not "97% real-world accuracy."
+Flagged in PRD.md's existing open-risk section conceptually; the synthetic-data caveat
+already exists there and in fixtures/labeled_moments.json._meta.
+
+Next unchecked task: line 70, "Replace the placeholder hardcoded transcript in
+analyze_match with a real transcript-fetching integration." This is the biggest remaining
+gap — it requires either real MCP servers or network access to YouTube, neither of which
+this sandbox has. Splitting it next iteration into what's actually buildable here (a
+pluggable interface + tests) vs. what genuinely needs external access.

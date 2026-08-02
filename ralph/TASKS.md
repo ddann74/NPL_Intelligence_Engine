@@ -42,10 +42,18 @@ Priority order top to bottom within each section; sections are roughly sequentia
       even if targets aren't yet met — a follow-up task handles closing gaps.
       (Verified iteration 7 — goal and yellow_card miss target, 4/6 types meet it.)
 
-- [ ] Fix the goal and yellow_card regex patterns to reduce false positives (goal precision
+- [x] Fix the goal and yellow_card regex patterns to reduce false positives (goal precision
       currently 0.571, driven by bare words like "net"/"strike" over-matching) and close the
       penalty phrasing gap found in iteration 4 ("points to the spot" style lines), then
       re-run `scripts/score_detection.py` and confirm both meet their PRD §9 F1 targets.
+      (Verified iteration 17. Real bugs found and fixed: (1) "strike" matched inside
+      "striker" with no word boundary — added \b boundaries; (2) "own goal" text always
+      also contains "goal" — added own_goal precedence over goal; (3) "second yellow" (a
+      dismissal) also fired the bare "yellow" keyword — added red_card precedence over
+      yellow_card; (4) "booked"/"heads" verb forms were missing from patterns. Before:
+      goal F1=0.667 (missed target), yellow_card F1=0.667 (missed target). After: ALL 6
+      event types F1=1.0, all meet target. Full test suite 12/12 passed. Numbers written
+      to bench_results/detection.json.)
 
 ## 2. API (PRD §6.1)
 - [x] Implement `GET /health` returning `{status, timestamp, version}`.
