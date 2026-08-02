@@ -103,7 +103,10 @@ Priority order top to bottom within each section; sections are roughly sequentia
       (Verified iteration 15 — CORS middleware didn't actually exist in app/main.py before
       this; added it restricted to localhost origins, then verified with 2 passing tests:
       localhost origin gets the header, evil-example.com does not. Full suite 12/12 passed.)
-- [ ] Document actual monthly cost based on services really used, in `COST.md`.
+- [x] Document actual monthly cost based on services really used, in `COST.md`.
+      (Verified iteration 16 — COST.md created, 39 lines. Honest finding: real cost today
+      is $0 because the paid/hosted integrations the source report costed out (Postgres,
+      Chroma, YouTube Vision MCP) aren't actually wired into the code yet.)
 
 ## 5. Documentation & sign-off
 - [ ] Write `README.md` with real install/run steps, validated by following them on a clean
