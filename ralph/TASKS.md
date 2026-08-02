@@ -37,9 +37,15 @@ Priority order top to bottom within each section; sections are roughly sequentia
       Verify: script runs and outputs a table; save output to `bench_results/detection.json`.
       (Verified iteration 6 — table printed, bench_results/detection.json written and
       confirmed on disk. Real numbers below the report's claims; see PROGRESS.log.)
-- [ ] Compare computed F1 against PRD §9 targets (not the report's numbers). Record actual
+- [x] Compare computed F1 against PRD §9 targets (not the report's numbers). Record actual
       vs target in `bench_results/detection.json`. This task is done when the numbers exist,
       even if targets aren't yet met — a follow-up task handles closing gaps.
+      (Verified iteration 7 — goal and yellow_card miss target, 4/6 types meet it.)
+
+- [ ] Fix the goal and yellow_card regex patterns to reduce false positives (goal precision
+      currently 0.571, driven by bare words like "net"/"strike" over-matching) and close the
+      penalty phrasing gap found in iteration 4 ("points to the spot" style lines), then
+      re-run `scripts/score_detection.py` and confirm both meet their PRD §9 F1 targets.
 
 ## 2. API (PRD §6.1)
 - [ ] Implement `GET /health` returning `{status, timestamp, version}`.

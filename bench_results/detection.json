@@ -10,7 +10,9 @@
       "fn": 1,
       "precision": 0.571,
       "recall": 0.8,
-      "f1": 0.667
+      "f1": 0.667,
+      "f1_target": 0.85,
+      "meets_target": false
     },
     "yellow_card": {
       "tp": 2,
@@ -18,7 +20,9 @@
       "fn": 1,
       "precision": 0.667,
       "recall": 0.667,
-      "f1": 0.667
+      "f1": 0.667,
+      "f1_target": 0.8,
+      "meets_target": false
     },
     "red_card": {
       "tp": 3,
@@ -26,7 +30,9 @@
       "fn": 0,
       "precision": 1.0,
       "recall": 1.0,
-      "f1": 1.0
+      "f1": 1.0,
+      "f1_target": 0.8,
+      "meets_target": true
     },
     "substitution": {
       "tp": 3,
@@ -34,7 +40,9 @@
       "fn": 0,
       "precision": 1.0,
       "recall": 1.0,
-      "f1": 1.0
+      "f1": 1.0,
+      "f1_target": 0.75,
+      "meets_target": true
     },
     "penalty": {
       "tp": 2,
@@ -42,7 +50,9 @@
       "fn": 0,
       "precision": 1.0,
       "recall": 1.0,
-      "f1": 1.0
+      "f1": 1.0,
+      "f1_target": 0.75,
+      "meets_target": true
     },
     "own_goal": {
       "tp": 2,
@@ -50,7 +60,9 @@
       "fn": 0,
       "precision": 1.0,
       "recall": 1.0,
-      "f1": 1.0
+      "f1": 1.0,
+      "f1_target": 0.65,
+      "meets_target": true
     }
   }
 }

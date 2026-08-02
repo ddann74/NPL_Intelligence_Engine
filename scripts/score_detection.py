@@ -20,6 +20,16 @@ from app.patterns import classify, PATTERNS  # noqa: E402
 FIXTURE_PATH = os.path.join(os.path.dirname(__file__), "..", "fixtures", "labeled_moments.json")
 OUTPUT_PATH = os.path.join(os.path.dirname(__file__), "..", "bench_results", "detection.json")
 
+# PRD.md section 9 targets — deliberately conservative, NOT the source report's numbers.
+F1_TARGETS = {
+    "goal": 0.85,
+    "yellow_card": 0.80,
+    "red_card": 0.80,
+    "substitution": 0.75,
+    "penalty": 0.75,
+    "own_goal": 0.65,
+}
+
 
 def score():
     with open(FIXTURE_PATH) as f:
@@ -52,6 +62,8 @@ def score():
             "precision": round(precision, 3) if precision is not None else None,
             "recall": round(recall, 3) if recall is not None else None,
             "f1": round(f1, 3) if f1 is not None else None,
+            "f1_target": F1_TARGETS[event_type],
+            "meets_target": (f1 is not None and f1 >= F1_TARGETS[event_type]),
         }
 
     output = {
@@ -66,10 +78,11 @@ def score():
     with open(OUTPUT_PATH, "w") as f:
         json.dump(output, f, indent=2)
 
-    print(f"{'Event type':<15} {'TP':>4} {'FP':>4} {'FN':>4} {'Precision':>10} {'Recall':>8} {'F1':>6}")
+    print(f"{'Event type':<15} {'TP':>4} {'FP':>4} {'FN':>4} {'Precision':>10} {'Recall':>8} {'F1':>6} {'Target':>7} {'Meets?':>7}")
     for event_type, r in results.items():
         print(f"{event_type:<15} {r['tp']:>4} {r['fp']:>4} {r['fn']:>4} "
-              f"{str(r['precision']):>10} {str(r['recall']):>8} {str(r['f1']):>6}")
+              f"{str(r['precision']):>10} {str(r['recall']):>8} {str(r['f1']):>6} "
+              f"{r['f1_target']:>7} {str(r['meets_target']):>7}")
     print(f"\nWritten to {OUTPUT_PATH}")
     return output
 

@@ -172,3 +172,27 @@ Flagged for human review (important):
 Next unchecked task: "Compare computed F1 against PRD.md section 9 targets... record actual
 vs target in bench_results/detection.json." — the underlying numbers now exist; this next
 task is to explicitly write the actual-vs-target comparison into the file.
+
+=== Iteration 7 — 2026-08-02 ===
+Task: "Compare computed F1 against PRD section 9 targets, record actual vs target." (TASKS.md #1)
+
+Actions taken:
+- Added F1_TARGETS dict to scripts/score_detection.py (from PRD.md section 9) and
+  f1_target/meets_target fields to each event type's result.
+
+Verification actually run:
+    python3 scripts/score_detection.py
+    -> table now shows Target/Meets? columns
+    cat bench_results/detection.json | python3 -c "print each result"
+    -> confirmed on-disk file has f1_target and meets_target for all 6 types
+
+Real result: goal (meets_target=False), yellow_card (meets_target=False),
+red_card/substitution/penalty/own_goal (meets_target=True, 4 of 6).
+
+Status: TASK VERIFIED AND CHECKED OFF.
+
+Added new task to TASKS.md section 1 (not skipping scope, per PROMPT.md guardrails on
+discovered follow-up work): fix goal/yellow_card regex false-positive rate and the
+penalty phrasing gap from iteration 4, then re-score.
+
+Next unchecked task: "Implement GET /health returning {status, timestamp, version}." (TASKS.md #2)
