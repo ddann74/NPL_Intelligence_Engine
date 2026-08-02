@@ -8,6 +8,7 @@ import uuid
 from datetime import datetime, timezone
 
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from app.patterns import classify
@@ -15,6 +16,21 @@ from app.patterns import classify
 APP_VERSION = "0.1.0-dev"  # NOT the source report's "3.0.0" — this is a fresh, verified build.
 
 app = FastAPI(title="NPL NSW Intelligence Engine")
+
+# CORS: localhost only, per PRD.md section 7 (the source report claimed this but had no
+# actual middleware wired in — there was no CORS configuration in app/main.py until now).
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost",
+        "http://localhost:8000",
+        "http://127.0.0.1",
+        "http://127.0.0.1:8000",
+    ],
+    allow_credentials=True,
+    allow_methods=["GET", "POST"],
+    allow_headers=["*"],
+)
 
 YOUTUBE_URL_RE = re.compile(
     r"^https?://(www\.)?(youtube\.com/watch\?v=|youtu\.be/)[\w-]+"

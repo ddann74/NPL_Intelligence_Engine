@@ -99,7 +99,10 @@ Priority order top to bottom within each section; sections are roughly sequentia
       `bench_results/security.json`. Fix any high/critical findings before checking this off.
       (Verified iteration 14 — real bandit run: 0 issues across 131 lines, all severities
       0. Also grepped app/ for api_key/secret/password/token — no matches.)
-- [ ] Verify CORS: automated test asserting non-localhost `Origin` does not get CORS headers.
+- [x] Verify CORS: automated test asserting non-localhost `Origin` does not get CORS headers.
+      (Verified iteration 15 — CORS middleware didn't actually exist in app/main.py before
+      this; added it restricted to localhost origins, then verified with 2 passing tests:
+      localhost origin gets the header, evil-example.com does not. Full suite 12/12 passed.)
 - [ ] Document actual monthly cost based on services really used, in `COST.md`.
 
 ## 5. Documentation & sign-off
