@@ -511,3 +511,30 @@ not this loop.
 
 Next unchecked task: "Extend scripts/bench.py to also benchmark /analyze_match and
 /search_key_moments... and add real process memory measurement." (TASKS.md #4)
+
+=== Iteration 19 — 2026-08-02 ===
+Task: "Extend scripts/bench.py for analyze_match/search_key_moments + real memory." (TASKS.md #4)
+
+Actions taken:
+- Rewrote scripts/bench.py to loop over 3 endpoints (health, analyze_match,
+  search_key_moments) instead of just health, and added get_rss_mb(pid) which reads real
+  resident memory straight from /proc/{pid}/status (no extra dependency needed).
+
+Verification actually run (against a REAL running server, PID captured for real memory read):
+    Started: uvicorn app.main:app --port 8002 (background, PID 1184, confirmed startup log)
+    Ran: python3 scripts/bench.py --base-url http://127.0.0.1:8002 --requests 20 --pid 1184
+    Results: health p50=1.75ms p95=2.46ms; analyze_match p50=2.25ms p95=2.82ms;
+    search_key_moments p50=2.05ms p95=2.41ms — all 60 requests (20x3) succeeded.
+    server_memory_mb: 42.85 (real /proc read, not estimated)
+    Confirmed bench_results/perf.json contains all of the above (cat'd + parsed the file).
+    Stopped the server afterward.
+
+Status: TASK VERIFIED AND CHECKED OFF.
+
+Flagged for human review: 42.85MB is well under the report's claimed 127MB, but that
+comparison isn't meaningful yet — this app has no real database connections, no Chroma,
+no MCP client libraries loaded, so of course it uses less memory. Re-run this benchmark
+once those integrations exist for a fair comparison.
+
+Next unchecked task: "Write README.md with real install/run steps, validated by following
+them on a clean machine/container." (TASKS.md #5)

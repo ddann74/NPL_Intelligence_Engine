@@ -5,7 +5,10 @@ already be running (e.g. `uvicorn app.main:app --port 8000` in another process) 
 script does NOT start the server itself, to keep it usable against any deployment.
 
 Usage:
-    python scripts/bench.py --base-url http://localhost:8000 --requests 20
+    python scripts/bench.py --base-url http://localhost:8000 --requests 20 --pid <server_pid>
+
+Pass --pid to also record that process's real resident memory (RSS) via /proc — omit it
+to skip memory measurement (e.g. when benchmarking a remote server you don't control).
 """
 
 import argparse
@@ -18,37 +21,47 @@ import urllib.request
 
 OUTPUT_PATH = os.path.join(os.path.dirname(__file__), "..", "bench_results", "perf.json")
 
+ENDPOINTS = {
+    "health": {"method": "GET", "path": "/health"},
+    "analyze_match": {
+        "method": "POST",
+        "path": "/analyze_match?url=https://www.youtube.com/watch?v=fBQJzP8Rr4E",
+    },
+    "search_key_moments": {"method": "GET", "path": "/search_key_moments?q=goal"},
+}
 
-def timed_get(url):
+
+def timed_request(url, method):
     start = time.perf_counter()
     try:
-        with urllib.request.urlopen(url, timeout=5) as resp:
+        req = urllib.request.Request(url, method=method)
+        with urllib.request.urlopen(req, timeout=5) as resp:
             resp.read()
             status = resp.status
     except urllib.error.URLError as e:
         return None, str(e)
+    except urllib.error.HTTPError as e:
+        # analyze_match returns 200 on success; any HTTPError here is a real failure.
+        return None, f"HTTP {e.code}"
     elapsed_ms = (time.perf_counter() - start) * 1000
     return elapsed_ms, status
 
 
-def run(base_url: str, n: int):
+def bench_endpoint(base_url, endpoint_def, n):
     latencies = []
     errors = []
     for _ in range(n):
-        elapsed, status = timed_get(f"{base_url}/health")
+        elapsed, status = timed_request(base_url + endpoint_def["path"], endpoint_def["method"])
         if elapsed is None:
             errors.append(status)
         else:
             latencies.append(elapsed)
 
     if not latencies:
-        print(f"ERROR: all {n} requests failed. Is the server running at {base_url}?")
-        print(f"First error: {errors[0] if errors else 'unknown'}")
-        return None
+        return {"error": f"all {n} requests failed", "first_error": errors[0] if errors else None}
 
     latencies.sort()
-    result = {
-        "base_url": base_url,
+    return {
         "requests_attempted": n,
         "requests_succeeded": len(latencies),
         "requests_failed": len(errors),
@@ -57,6 +70,37 @@ def run(base_url: str, n: int):
         "min_ms": round(min(latencies), 2),
         "max_ms": round(max(latencies), 2),
     }
+
+
+def get_rss_mb(pid: int):
+    """Real resident memory for a process, read directly from /proc — no extra deps."""
+    try:
+        with open(f"/proc/{pid}/status") as f:
+            for line in f:
+                if line.startswith("VmRSS:"):
+                    kb = int(line.split()[1])
+                    return round(kb / 1024, 2)
+    except (FileNotFoundError, PermissionError) as e:
+        return None
+    return None
+
+
+def run(base_url: str, n: int, pid: int | None):
+    result = {"base_url": base_url, "endpoints": {}}
+    for name, endpoint_def in ENDPOINTS.items():
+        print(f"Benchmarking {name} ({endpoint_def['method']} {endpoint_def['path']})...")
+        result["endpoints"][name] = bench_endpoint(base_url, endpoint_def, n)
+
+    if pid is not None:
+        rss = get_rss_mb(pid)
+        result["server_memory_mb"] = rss
+        if rss is None:
+            result["memory_measurement_error"] = (
+                f"Could not read /proc/{pid}/status (process not found or no permission)"
+            )
+    else:
+        result["server_memory_mb"] = None
+        result["memory_measurement_note"] = "No --pid given; memory not measured this run."
 
     os.makedirs(os.path.dirname(OUTPUT_PATH), exist_ok=True)
     with open(OUTPUT_PATH, "w") as f:
@@ -71,5 +115,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--base-url", default="http://localhost:8000")
     parser.add_argument("--requests", type=int, default=20)
+    parser.add_argument("--pid", type=int, default=None, help="Server process PID for memory measurement")
     args = parser.parse_args()
-    run(args.base_url, args.requests)
+    run(args.base_url, args.requests, args.pid)

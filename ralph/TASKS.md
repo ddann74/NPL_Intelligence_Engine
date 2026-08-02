@@ -109,9 +109,15 @@ Priority order top to bottom within each section; sections are roughly sequentia
       confirmed on disk. CAVEAT: only /health was benchmarked, not /analyze_match or
       /search_key_moments, which are the heavier operations the source report actually
       claimed numbers for (287ms/42ms) — see PROGRESS.log. Memory measurement not yet added.)
-- [ ] Extend `scripts/bench.py` to also benchmark `/analyze_match` and `/search_key_moments`
+- [x] Extend `scripts/bench.py` to also benchmark `/analyze_match` and `/search_key_moments`
       (the actually-expensive endpoints the source report gave numbers for), and add real
       process memory measurement (not just latency).
+      (Verified iteration 19 — real run against a live uvicorn server, PID captured:
+      health p50=1.75ms, analyze_match p50=2.25ms, search_key_moments p50=2.05ms, all
+      20/20 succeeded. Real RSS memory via /proc: 42.85 MB — far below the report's
+      claimed 127MB total, but this is a minimal placeholder app with no real DB/MCP
+      dependencies yet, so it isn't a fair comparison. bench_results/perf.json confirmed
+      on disk with all fields.)
 - [x] Run a security scan (`bandit -r app/` or equivalent) and save output to
       `bench_results/security.json`. Fix any high/critical findings before checking this off.
       (Verified iteration 14 — real bandit run: 0 issues across 131 lines, all severities
