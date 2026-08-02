@@ -14,10 +14,13 @@ Priority order top to bottom within each section; sections are roughly sequentia
 - [x] Add CI config (`.github/workflows/ci.yml`) that runs `pytest` and `bandit` on push/PR.
       Verify: YAML syntax valid; equivalent commands (`pytest -v`, `bandit -r app/`) run
       locally without error. (Verified iteration 2 — see ralph/PROGRESS.log.)
-- [ ] Confirm the CI workflow actually executes and reports pass/fail on a real GitHub
-      remote (push to GitHub, check the Actions tab). NOT verifiable from this sandbox —
-      no GitHub remote or Actions runner available here. Needs a human (or an agent with
-      real git-remote/network access) to push and confirm.
+- [x] Confirm the CI workflow actually executes and reports pass/fail on a real GitHub
+      remote (push to GitHub, check the Actions tab).
+      (Verified 2026-08-02 — pushed to github.com/ddann74/npl_intelligence_engine, both
+      `main` and `claude/what-about-now-n6wcc8` triggered the CI workflow and completed
+      with conclusion "success". Runs:
+      https://github.com/ddann74/NPL_Intelligence_Engine/actions/runs/30736387621 (main),
+      https://github.com/ddann74/NPL_Intelligence_Engine/actions/runs/30736302589 (branch).)
 
 ## 1. Detection engine (PRD §6.2)
 - [x] Port the 6 regex pattern groups (goal, yellow_card, red_card, substitution, penalty,
