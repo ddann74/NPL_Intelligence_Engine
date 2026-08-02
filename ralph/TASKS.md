@@ -99,10 +99,22 @@ Priority order top to bottom within each section; sections are roughly sequentia
       Verify: manual check + a basic Playwright/Selenium smoke test if feasible, otherwise
       documented manual test steps in `MANUAL_TESTS.md`.
       (Verified iteration 12 — required element ids confirmed present via script, embedded
-      JS passes `node --check`. Real browser smoke test NOT feasible in this sandbox; 6
-      manual test steps documented in MANUAL_TESTS.md for a human to run and record.)
-- [ ] Verify "server not running" state renders a clear message, not a blank page.
-- [ ] Verify mobile viewport (375px) has no horizontal scroll/overlap.
+      JS passes `node --check`. Real browser smoke test NOT feasible in that sandbox; 6
+      manual test steps documented in MANUAL_TESTS.md for a human to run and record.
+      Update 2026-08-02: real browser smoke test run via scripts/verify_frontend.py in a
+      different environment with Chromium access — all 6 steps executed and pass, see
+      MANUAL_TESTS.md.)
+- [x] Verify "server not running" state renders a clear message, not a blank page.
+      (Verified 2026-08-02 via `scripts/verify_frontend.py` in headless Chromium — banner
+      shown with the exact expected text, page stayed rendered. See MANUAL_TESTS.md step 2.
+      While verifying step 3 in the same run, found and fixed a real CORS bug: `index.html`
+      opened via `file://` per README sends `Origin: null`, which wasn't in the allowlist,
+      so the documented usage flow was actually broken — see MANUAL_TESTS.md step 3 and
+      tests/test_cors.py.)
+- [x] Verify mobile viewport (375px) has no horizontal scroll/overlap.
+      (Verified 2026-08-02 via `scripts/verify_frontend.py` — scrollWidth == clientWidth
+      == 375, `.row` computed flex-direction: column per the media query. See
+      MANUAL_TESTS.md step 6.)
 
 ## 4. Non-functional verification (PRD §7)
 - [x] Write `scripts/bench.py`: 20 real requests against a running server, record p50/p95

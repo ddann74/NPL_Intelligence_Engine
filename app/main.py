@@ -27,8 +27,9 @@ app.add_middleware(
         "http://localhost:8000",
         "http://127.0.0.1",
         "http://127.0.0.1:8000",
+        "null",
     ],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
