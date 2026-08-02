@@ -32,9 +32,11 @@ Priority order top to bottom within each section; sections are roughly sequentia
       Verify: file exists, loads as valid JSON, each entry has {text, true_label}.
       (Verified iteration 5 — 24 entries, EXPLICITLY MARKED SYNTHETIC, not real broadcasts.
       See fixtures/labeled_moments.json._meta and PROGRESS.log.)
-- [ ] Write `scripts/score_detection.py` that runs patterns against the labeled fixture set
+- [x] Write `scripts/score_detection.py` that runs patterns against the labeled fixture set
       and prints precision/recall/F1 per event type.
       Verify: script runs and outputs a table; save output to `bench_results/detection.json`.
+      (Verified iteration 6 — table printed, bench_results/detection.json written and
+      confirmed on disk. Real numbers below the report's claims; see PROGRESS.log.)
 - [ ] Compare computed F1 against PRD §9 targets (not the report's numbers). Record actual
       vs target in `bench_results/detection.json`. This task is done when the numbers exist,
       even if targets aren't yet met — a follow-up task handles closing gaps.

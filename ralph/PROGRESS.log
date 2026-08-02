@@ -132,3 +132,43 @@ unverified "124 real matches" claim.
 
 Next unchecked task: "Write scripts/score_detection.py that runs patterns against the
 labeled fixture set and prints precision/recall/F1 per event type." (TASKS.md #1)
+
+=== Iteration 6 — 2026-08-02 ===
+Task: "Write scripts/score_detection.py ... save output to bench_results/detection.json." (TASKS.md #1)
+
+Actions taken:
+- Created scripts/score_detection.py: computes TP/FP/FN, precision, recall, F1 per event
+  type by comparing app.patterns.classify() output against fixtures/labeled_moments.json
+  true_label fields. Writes results to bench_results/detection.json.
+
+Verification actually run:
+    python3 scripts/score_detection.py
+    -> printed table, confirmed bench_results/detection.json exists and contains matching
+       numbers (cat'd the file to confirm, not just trusted the print statement)
+
+REAL RESULTS (against the SYNTHETIC fixture set — see caveats below):
+    goal:          precision 0.571  recall 0.8    f1 0.667
+    yellow_card:   precision 0.667  recall 0.667  f1 0.667
+    red_card:      precision 1.0    recall 1.0    f1 1.0
+    substitution:  precision 1.0    recall 1.0    f1 1.0
+    penalty:       precision 1.0    recall 1.0    f1 1.0
+    own_goal:      precision 1.0    recall 1.0    f1 1.0
+
+Status: TASK VERIFIED AND CHECKED OFF (script itself is done and correct).
+
+Flagged for human review (important):
+1. goal f1 (0.667) and yellow_card f1 (0.667) are BELOW the PRD.md section 9 conservative
+   targets (goal >=0.85, cards >=0.80) — even on hand-written synthetic data, before ever
+   touching real broadcast commentary. The source report's claimed 95%/89% numbers for these
+   event types look increasingly unlikely to hold up unmodified.
+2. Root cause for goal's 3 false positives: the goal regex includes bare words like "net"
+   and "strike" which fire on unrelated commentary (e.g. "safety net", generic word overlap)
+   — this needs real investigation, not a quick regex patch, since over-matching common words
+   is a structural issue with word-boundary-free keyword regexes.
+3. These are SYNTHETIC-fixture numbers. Real numbers will differ once genuine labeled
+   broadcast transcripts exist. Do not use these numbers, or the report's original numbers,
+   as a substitute for that real measurement.
+
+Next unchecked task: "Compare computed F1 against PRD.md section 9 targets... record actual
+vs target in bench_results/detection.json." — the underlying numbers now exist; this next
+task is to explicitly write the actual-vs-target comparison into the file.
