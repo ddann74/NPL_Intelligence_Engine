@@ -11,8 +11,13 @@ Priority order top to bottom within each section; sections are roughly sequentia
 - [x] Initialize repo structure: `app/`, `tests/`, `fixtures/`, `scripts/`, `requirements.txt`.
       Verify: `pip install -r requirements.txt` succeeds in a clean venv.
       (Verified 2026-08-02, see ralph/PROGRESS.log iteration 1.)
-- [ ] Add CI config (GitHub Actions or equivalent) that runs `pytest` and a lint/security scan
-      on every push. Verify: CI badge/job actually runs and reports pass/fail.
+- [x] Add CI config (`.github/workflows/ci.yml`) that runs `pytest` and `bandit` on push/PR.
+      Verify: YAML syntax valid; equivalent commands (`pytest -v`, `bandit -r app/`) run
+      locally without error. (Verified iteration 2 — see ralph/PROGRESS.log.)
+- [ ] Confirm the CI workflow actually executes and reports pass/fail on a real GitHub
+      remote (push to GitHub, check the Actions tab). NOT verifiable from this sandbox —
+      no GitHub remote or Actions runner available here. Needs a human (or an agent with
+      real git-remote/network access) to push and confirm.
 
 ## 1. Detection engine (PRD §6.2)
 - [ ] Port the 6 regex pattern groups (goal, yellow_card, red_card, substitution, penalty,

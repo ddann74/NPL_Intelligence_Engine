@@ -26,3 +26,29 @@ Flagged for human review: none this iteration.
 
 Next unchecked task (for next iteration): "Add CI config (GitHub Actions or equivalent)
 that runs pytest and a lint/security scan on every push." (TASKS.md #0)
+
+=== Iteration 2 — 2026-08-02 ===
+Task: "Add CI config that runs pytest and a lint/security scan on every push." (TASKS.md #0)
+
+Actions taken:
+- Added .github/workflows/ci.yml (checkout, setup-python 3.11, pip install, pytest -v,
+  bandit -r app/)
+
+Verification actually run:
+    python3 -c "import yaml; yaml.safe_load(open('.github/workflows/ci.yml'))"
+    -> "YAML syntax OK"
+    /tmp/verify_venv/bin/pytest -v      -> 0 items collected, exit 0 (no tests exist yet)
+    /tmp/verify_venv/bin/bandit -r app/ -> 0 issues found (no code exists yet)
+
+Honest limitation: this sandbox has no GitHub remote and cannot trigger a real Actions run.
+Running the constituent commands locally is a reasonable proxy but is NOT the same as "CI
+job actually runs and reports pass/fail" as originally worded in TASKS.md. Per PROMPT.md
+rule 6 ("if unsure whether verified, treat as NOT verified"), split the task:
+  - Checked off: workflow file exists, syntax valid, steps run locally.
+  - Left unchecked: real GitHub Actions execution, flagged as needing a human with repo
+    push access.
+
+Flagged for human review: please push this repo to GitHub and confirm the Actions tab
+shows a green run before considering CI fully done.
+
+Next unchecked task: "Port the 6 regex pattern groups into app/patterns.py." (TASKS.md #1)
