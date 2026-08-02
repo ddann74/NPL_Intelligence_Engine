@@ -1,0 +1,73 @@
+# TASKS — NPL NSW Intelligence Engine
+
+Source of truth: `../PRD.md`. One task = one thing a single Ralph iteration can plausibly
+finish (implement + test + verify) in one pass. Do not batch multiple tasks into one
+iteration. Check a box `[x]` ONLY after its stated verification step actually passed —
+not because the code "looks right."
+
+Priority order top to bottom within each section; sections are roughly sequential.
+
+## 0. Repo bootstrap
+- [x] Initialize repo structure: `app/`, `tests/`, `fixtures/`, `scripts/`, `requirements.txt`.
+      Verify: `pip install -r requirements.txt` succeeds in a clean venv.
+      (Verified 2026-08-02, see ralph/PROGRESS.log iteration 1.)
+- [ ] Add CI config (GitHub Actions or equivalent) that runs `pytest` and a lint/security scan
+      on every push. Verify: CI badge/job actually runs and reports pass/fail.
+
+## 1. Detection engine (PRD §6.2)
+- [ ] Port the 6 regex pattern groups (goal, yellow_card, red_card, substitution, penalty,
+      own_goal) from the report into `app/patterns.py`.
+      Verify: `python -c "import app.patterns"` succeeds.
+- [ ] Write `tests/test_patterns.py` with ≥5 true-positive and ≥3 true-negative transcript
+      lines per event type. Verify: `pytest tests/test_patterns.py` all green.
+- [ ] Build/curate a small labeled transcript fixture set in `fixtures/labeled_moments.json`
+      (real or clearly-marked synthetic sample matches — label which).
+      Verify: file exists, loads as valid JSON, each entry has {text, true_label}.
+- [ ] Write `scripts/score_detection.py` that runs patterns against the labeled fixture set
+      and prints precision/recall/F1 per event type.
+      Verify: script runs and outputs a table; save output to `bench_results/detection.json`.
+- [ ] Compare computed F1 against PRD §9 targets (not the report's numbers). Record actual
+      vs target in `bench_results/detection.json`. This task is done when the numbers exist,
+      even if targets aren't yet met — a follow-up task handles closing gaps.
+
+## 2. API (PRD §6.1)
+- [ ] Implement `GET /health` returning `{status, timestamp, version}`.
+      Verify: `pytest tests/test_health.py`.
+- [ ] Implement `POST /analyze_match?url=` using the detection engine from §1, computing
+      `key_moments_count` and `summary` from the actual returned array (no hardcoded strings).
+      Verify: `pytest tests/test_analyze_match.py` including a case with a bad URL expecting
+      a 4xx.
+- [ ] Implement `GET /search_key_moments?q=&top_k=` with keyword fallback search over
+      whatever moments have been stored/analyzed so far.
+      Verify: `pytest tests/test_search.py` with fixture data, asserting only relevant
+      results are returned for a known query.
+- [ ] Verify storage-degradation requirement (PRD §6.4): run full test suite with
+      `POSTGRES_URL`/`CHROMA_PATH` unset. Verify: all tests still pass.
+
+## 3. Frontend
+- [ ] Build `index.html` per PRD §6.3: URL input, "Detect Key Moments" button, search box,
+      "Load Sample", "Clear", results list.
+      Verify: manual check + a basic Playwright/Selenium smoke test if feasible, otherwise
+      documented manual test steps in `MANUAL_TESTS.md`.
+- [ ] Verify "server not running" state renders a clear message, not a blank page.
+- [ ] Verify mobile viewport (375px) has no horizontal scroll/overlap.
+
+## 4. Non-functional verification (PRD §7)
+- [ ] Write `scripts/bench.py`: 20 real requests against a running server, record p50/p95
+      latency and memory, save to `bench_results/perf.json`.
+- [ ] Run a security scan (`bandit -r app/` or equivalent) and save output to
+      `bench_results/security.json`. Fix any high/critical findings before checking this off.
+- [ ] Verify CORS: automated test asserting non-localhost `Origin` does not get CORS headers.
+- [ ] Document actual monthly cost based on services really used, in `COST.md`.
+
+## 5. Documentation & sign-off
+- [ ] Write `README.md` with real install/run steps, validated by following them on a clean
+      machine/container (not just written from memory).
+- [ ] Replace the source report's unverified "Quality Audit" and "Security Audit" tables with
+      a `QUALITY_AUDIT.md` that links every PASSED row to the command/CI job that produced it.
+- [ ] Only after all boxes above are checked: mark v1 as done in `PRD.md` §9 with links to
+      evidence (CI run, bench_results files).
+
+---
+**Ralph stop condition:** when every checkbox above is `[x]` AND each verification step has a
+linked artifact (test file, CI run, or bench_results/*.json) — not just a claim in this file.

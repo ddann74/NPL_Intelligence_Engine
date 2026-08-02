@@ -1,0 +1,28 @@
+=== Iteration 1 — 2026-08-02 ===
+Task: "Initialize repo structure: app/, tests/, fixtures/, scripts/, requirements.txt.
+Verify: pip install -r requirements.txt succeeds in a clean venv." (TASKS.md #0)
+
+Actions taken:
+- Created directories: app/, tests/, fixtures/, scripts/, bench_results/
+- Added app/__init__.py (empty package marker)
+- Added requirements.txt:
+    fastapi==0.110.0
+    uvicorn==0.27.0
+    pydantic>=2.0
+    pytest>=7.0
+    httpx>=0.24
+- Added .gitignore (__pycache__, .venv, egg-info)
+
+Verification command actually run:
+    python3 -m venv /tmp/verify_venv
+    /tmp/verify_venv/bin/pip install --upgrade pip -q
+    /tmp/verify_venv/bin/pip install -r requirements.txt -q
+
+Result: exit code 0, no errors. Clean-venv install confirmed working.
+
+Status: TASK VERIFIED AND CHECKED OFF in ralph/TASKS.md.
+
+Flagged for human review: none this iteration.
+
+Next unchecked task (for next iteration): "Add CI config (GitHub Actions or equivalent)
+that runs pytest and a lint/security scan on every push." (TASKS.md #0)
