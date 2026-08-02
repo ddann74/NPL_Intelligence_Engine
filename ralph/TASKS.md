@@ -56,10 +56,11 @@ Priority order top to bottom within each section; sections are roughly sequentia
       Verify: `pytest tests/test_analyze_match.py` including a case with a bad URL expecting
       a 4xx. (Verified iteration 9 — 3 passed; full suite 7/7 passed. NOTE: transcript is
       currently a hardcoded placeholder, not a real MCP/YouTube integration — see PROGRESS.log.)
-- [ ] Implement `GET /search_key_moments?q=&top_k=` with keyword fallback search over
+- [x] Implement `GET /search_key_moments?q=&top_k=` with keyword fallback search over
       whatever moments have been stored/analyzed so far.
       Verify: `pytest tests/test_search.py` with fixture data, asserting only relevant
-      results are returned for a known query.
+      results are returned for a known query. (Verified iteration 10 — 3 passed; full suite
+      10/10 passed.)
 - [ ] Verify storage-degradation requirement (PRD §6.4): run full test suite with
       `POSTGRES_URL`/`CHROMA_PATH` unset. Verify: all tests still pass.
 

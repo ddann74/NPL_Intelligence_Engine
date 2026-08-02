@@ -92,3 +92,19 @@ def analyze_match(url: str):
         key_moments=[KeyMoment(**m) for m in moments],
         summary=_build_summary(moments),
     )
+
+
+@app.get("/search_key_moments")
+def search_key_moments(q: str, top_k: int = 10):
+    """
+    Keyword fallback search (PRD §6.4 — no Chroma/vector DB required) over every moment
+    stored so far across all analyzed matches. Matches if the query term (case-insensitive)
+    appears in the event_type or description.
+    """
+    q_lower = q.lower()
+    results = []
+    for match_id, data in _MATCHES.items():
+        for m in data["moments"]:
+            if q_lower in m["event_type"].lower() or q_lower in m["description"].lower():
+                results.append({**m, "match_id": match_id})
+    return {"query": q, "count": min(len(results), top_k), "results": results[:top_k]}

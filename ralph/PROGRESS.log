@@ -250,3 +250,25 @@ TASKS.md item under section 2/3 boundary.
 
 Next unchecked task: "Implement GET /search_key_moments?q=&top_k= with keyword fallback
 search over whatever moments have been stored/analyzed so far." (TASKS.md #2)
+
+=== Iteration 10 — 2026-08-02 ===
+Task: "Implement GET /search_key_moments?q=&top_k= with keyword fallback search." (TASKS.md #2)
+
+Actions taken:
+- Added GET /search_key_moments to app/main.py: case-insensitive keyword match against
+  event_type/description across all in-memory analyzed matches, respects top_k, no Chroma
+  dependency (satisfies PRD 6.4 degradation requirement for this endpoint).
+
+Verification actually run:
+    pytest tests/test_search.py -v -> 3 passed (goal query returns only goal-related
+    results; nonsense query returns empty; top_k caps result count)
+    pytest -v (full suite) -> 10 passed, 3 warnings (pre-existing httpx deprecation only)
+
+Status: TASK VERIFIED AND CHECKED OFF.
+
+Flagged for human review: none new this iteration. Existing flags stand: analyze_match's
+transcript is still a placeholder (iteration 9), goal/yellow_card regex still below target
+(iteration 6/7).
+
+Next unchecked task: "Verify storage-degradation requirement: run full test suite with
+POSTGRES_URL/CHROMA_PATH unset." (TASKS.md #2)
