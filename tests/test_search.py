@@ -43,3 +43,36 @@ def test_search_respects_top_k():
     resp = client.get("/search_key_moments", params={"q": "card", "top_k": 1})
     assert resp.status_code == 200
     assert len(resp.json()["results"]) <= 1
+
+
+def test_search_negative_top_k_returns_4xx_not_negative_count():
+    """Regression test: this used to return {"count": -5, "results": []} — a
+    self-contradictory response (negative count, empty list) instead of rejecting the
+    input. Found by manual edge-case probing in ralph iteration 25."""
+    _seed_a_match()
+    resp = client.get("/search_key_moments", params={"q": "goal", "top_k": -5})
+    assert 400 <= resp.status_code < 500
+
+
+def test_search_top_k_zero_returns_empty_with_matching_count():
+    _seed_a_match()
+    resp = client.get("/search_key_moments", params={"q": "goal", "top_k": 0})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["results"] == []
+    assert body["count"] == 0  # must match len(results), not a stale/independent number
+
+
+def test_search_count_always_equals_len_results():
+    """General regression guard: count must never lie about what's actually returned,
+    regardless of top_k value."""
+    _seed_a_match()
+    for top_k in [0, 1, 2, 5, 100]:
+        resp = client.get("/search_key_moments", params={"q": "card", "top_k": top_k})
+        body = resp.json()
+        assert body["count"] == len(body["results"]), f"Mismatch at top_k={top_k}: {body}"
+
+
+def test_search_missing_query_returns_4xx():
+    resp = client.get("/search_key_moments")
+    assert 400 <= resp.status_code < 500

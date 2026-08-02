@@ -119,10 +119,14 @@ def search_key_moments(q: str, top_k: int = 10):
     stored so far across all analyzed matches. Matches if the query term (case-insensitive)
     appears in the event_type or description.
     """
+    if top_k < 0:
+        raise HTTPException(status_code=400, detail="top_k must be >= 0")
+
     q_lower = q.lower()
     results = []
     for match_id, data in _MATCHES.items():
         for m in data["moments"]:
             if q_lower in m["event_type"].lower() or q_lower in m["description"].lower():
                 results.append({**m, "match_id": match_id})
-    return {"query": q, "count": min(len(results), top_k), "results": results[:top_k]}
+    limited = results[:top_k]
+    return {"query": q, "count": len(limited), "results": limited}

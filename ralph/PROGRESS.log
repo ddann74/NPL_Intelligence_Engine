@@ -645,3 +645,27 @@ was implemented but had zero direct test coverage before this.
 Next: continuing hardening in this vein is limited in remaining value — most core paths are
 now covered. Rather than pad further iterations, next step is compiling a clear handoff
 document for what only a human can unblock.
+
+=== Iteration 25 — 2026-08-02 ===
+Task: not a TASKS.md line item — continued edge-case hardening, this time on
+/search_key_moments, since all TASKS.md items remain genuinely blocked on external access.
+
+Actions taken:
+- Manually probed edge cases before writing tests: empty q (matches everything, arguably
+  fine), top_k=0 (correct), negative top_k (REAL BUG FOUND: returned {"count": -5,
+  "results": []} — a self-contradictory response), missing q (correctly 422 via FastAPI
+  validation).
+- Fixed app/main.py: negative top_k now raises 400 instead of silently producing a negative
+  count; count is now always computed as len(actual results returned), never an independent
+  min() calculation that could drift from the real list length.
+- Added 4 new tests to tests/test_search.py: negative top_k -> 4xx, top_k=0 -> empty with
+  count=0, a general "count always equals len(results)" guard across multiple top_k values,
+  and missing query -> 4xx.
+
+Verification actually run:
+    pytest tests/test_search.py -v -> 7 passed
+    pytest -v (full suite) -> 20 passed, 4 warnings (pre-existing httpx deprecation only)
+
+Status: real bug found and fixed via manual edge-case probing before writing tests (probe
+first, then codify, same discipline as earlier iterations). No TASKS.md checkbox — logged
+as legitimate hardening.
