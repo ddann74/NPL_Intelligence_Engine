@@ -354,3 +354,26 @@ Status: TASK VERIFIED AND CHECKED OFF, with real caveats:
 Next unchecked task: extend bench.py for the heavier endpoints + memory (just added), OR
 proceed to security scan next since it's independently actionable — doing the security
 scan next since it doesn't depend on unfinished bench.py work.
+
+=== Iteration 14 — 2026-08-02 ===
+Task: "Run a security scan (bandit -r app/) and save output to bench_results/security.json." (TASKS.md #4)
+
+Actions taken:
+- Ran bandit against app/, saved JSON output to bench_results/security.json.
+- Manually grepped app/ for api_key/secret/password/token (case-insensitive).
+
+Verification actually run:
+    bandit -r app/ -f json -o bench_results/security.json  -> exit 0
+    Parsed the output file: 0 issues found, 131 lines of code scanned, all severity/
+    confidence totals are 0.
+    grep -rniE "api[_-]?key|secret|password|token" app/ --include="*.py" -> no matches
+
+Status: TASK VERIFIED AND CHECKED OFF. No high/critical findings to fix (none found at all).
+
+Flagged for human review: app/ is still small (131 lines, no real DB/external API calls
+yet). This clean scan should be re-run once Postgres/Chroma/MCP integrations are added —
+a clean scan on a minimal app is a much lower bar than a clean scan on the full system the
+source report describes.
+
+Next unchecked task: "Verify CORS: automated test asserting non-localhost Origin does not
+get CORS headers." (TASKS.md #4)

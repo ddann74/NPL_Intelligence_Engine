@@ -95,8 +95,10 @@ Priority order top to bottom within each section; sections are roughly sequentia
 - [ ] Extend `scripts/bench.py` to also benchmark `/analyze_match` and `/search_key_moments`
       (the actually-expensive endpoints the source report gave numbers for), and add real
       process memory measurement (not just latency).
-- [ ] Run a security scan (`bandit -r app/` or equivalent) and save output to
+- [x] Run a security scan (`bandit -r app/` or equivalent) and save output to
       `bench_results/security.json`. Fix any high/critical findings before checking this off.
+      (Verified iteration 14 — real bandit run: 0 issues across 131 lines, all severities
+      0. Also grepped app/ for api_key/secret/password/token — no matches.)
 - [ ] Verify CORS: automated test asserting non-localhost `Origin` does not get CORS headers.
 - [ ] Document actual monthly cost based on services really used, in `COST.md`.
 
