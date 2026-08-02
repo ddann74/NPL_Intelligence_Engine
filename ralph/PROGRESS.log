@@ -105,3 +105,30 @@ to be re-measured rather than trusted.
 
 Next unchecked task: "Build/curate a small labeled transcript fixture set in
 fixtures/labeled_moments.json." (TASKS.md #1)
+
+=== Iteration 5 — 2026-08-02 ===
+Task: "Build/curate a small labeled transcript fixture set." (TASKS.md #1)
+
+Actions taken:
+- Created fixtures/labeled_moments.json with 24 entries (4 per event type across 6 types,
+  plus 6 "none" negatives), each {text, true_label}.
+- IMPORTANT: this data is hand-written/synthetic. No real NPL NSW broadcast transcripts
+  were available in this environment (no network access to YouTube). The file's _meta block
+  says this explicitly and warns against citing derived numbers as real-world accuracy.
+
+Verification actually run:
+    python3 -c "json.load(...); assert every entry has text+true_label"
+    -> "Valid JSON, structure OK, 24 entries"
+
+Status: TASK VERIFIED AND CHECKED OFF (schema/format verified; data source honestly labeled
+as synthetic, per the task's own "label which" instruction).
+
+Flagged for human review: to get PRD.md's real accuracy numbers, this synthetic set should
+eventually be replaced or supplemented with genuine labeled commentary from actual NPL NSW
+broadcasts. Until then, any F1 scores computed from this file describe how well the regex
+patterns match hand-written examples of what commentary sounds like — not proven real-world
+accuracy. This directly relates to the open risk in PRD.md section 8 about the report's
+unverified "124 real matches" claim.
+
+Next unchecked task: "Write scripts/score_detection.py that runs patterns against the
+labeled fixture set and prints precision/recall/F1 per event type." (TASKS.md #1)

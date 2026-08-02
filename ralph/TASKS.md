@@ -27,9 +27,11 @@ Priority order top to bottom within each section; sections are roughly sequentia
       lines per event type. Verify: `pytest tests/test_patterns.py` all green.
       (Verified iteration 4 — 3 passed. One initial TP fixture line exposed a real gap in
       the penalty regex; see PROGRESS.log.)
-- [ ] Build/curate a small labeled transcript fixture set in `fixtures/labeled_moments.json`
+- [x] Build/curate a small labeled transcript fixture set in `fixtures/labeled_moments.json`
       (real or clearly-marked synthetic sample matches — label which).
       Verify: file exists, loads as valid JSON, each entry has {text, true_label}.
+      (Verified iteration 5 — 24 entries, EXPLICITLY MARKED SYNTHETIC, not real broadcasts.
+      See fixtures/labeled_moments.json._meta and PROGRESS.log.)
 - [ ] Write `scripts/score_detection.py` that runs patterns against the labeled fixture set
       and prints precision/recall/F1 per event type.
       Verify: script runs and outputs a table; save output to `bench_results/detection.json`.

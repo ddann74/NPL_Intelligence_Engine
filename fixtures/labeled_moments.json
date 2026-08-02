@@ -1,0 +1,33 @@
+{
+  "_meta": {
+    "source": "SYNTHETIC — hand-written for testing, NOT extracted from real NPL NSW broadcasts.",
+    "purpose": "Input for scripts/score_detection.py to compute real precision/recall/F1 for app/patterns.py, per PRD.md section 6.2.",
+    "warning": "Do not cite this file or numbers derived from it as evidence of real-world accuracy. It exists to give the detection engine something to be measured against until a genuine labeled transcript corpus is built from actual match commentary."
+  },
+  "entries": [
+    {"text": "Payne scores from close range, what a finish!", "true_label": "goal"},
+    {"text": "He heads it home from the corner!", "true_label": "goal"},
+    {"text": "A stunning strike from twenty five yards!", "true_label": "goal"},
+    {"text": "That's the equaliser with ten minutes to go!", "true_label": "goal"},
+    {"text": "He volleys it past the keeper!", "true_label": "goal"},
+    {"text": "Yellow card shown for the cynical foul.", "true_label": "yellow_card"},
+    {"text": "He's booked for time wasting.", "true_label": "yellow_card"},
+    {"text": "That challenge goes into the book.", "true_label": "yellow_card"},
+    {"text": "A second yellow and he's off!", "true_label": "red_card"},
+    {"text": "Straight red for the reckless tackle.", "true_label": "red_card"},
+    {"text": "He's been sent off after the VAR review.", "true_label": "red_card"},
+    {"text": "A substitution as the winger comes off.", "true_label": "substitution"},
+    {"text": "He replaces the captain in midfield.", "true_label": "substitution"},
+    {"text": "Fresh legs on as he makes way for the striker.", "true_label": "substitution"},
+    {"text": "Penalty awarded after the trip in the box.", "true_label": "penalty"},
+    {"text": "He'll take it from the spot.", "true_label": "penalty"},
+    {"text": "That's an own goal, unlucky for the defender.", "true_label": "own_goal"},
+    {"text": "It deflects into his own net.", "true_label": "own_goal"},
+    {"text": "The teams are level at the break, nothing to report.", "true_label": "none"},
+    {"text": "Good possession from the visitors here.", "true_label": "none"},
+    {"text": "A throw-in deep in their own half.", "true_label": "none"},
+    {"text": "Kick-off is just moments away at this ground.", "true_label": "none"},
+    {"text": "Solid defending clears the danger for a corner.", "true_label": "none"},
+    {"text": "The referee checks his watch as time ticks on.", "true_label": "none"}
+  ]
+}
