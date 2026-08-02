@@ -148,6 +148,17 @@ Priority order top to bottom within each section; sections are roughly sequentia
 - [ ] Only after all boxes above are checked: mark v1 as done in `PRD.md` §9 with links to
       evidence (CI run, bench_results files).
 
+## 6. Test coverage measurement (added during hardening, iteration 27)
+- [x] Measure real test coverage of `app/` with `pytest-cov` rather than relying on
+      pass/fail counts alone; add direct unit tests for any module only covered indirectly.
+      (Verified iteration 27 — installed pytest-cov, ran `pytest --cov=app
+      --cov-report=term-missing`: 99% overall (82 statements, 1 missed). app/main.py and
+      app/patterns.py are 100% covered. app/transcript.py was 88% before this iteration —
+      added tests/test_transcript.py with 3 direct unit tests, now 88% still (the one
+      missed line is the abstract method's `raise NotImplementedError` body, which is
+      inherent to the ABC pattern and never meant to execute — accepted as-is rather than
+      chasing artificial 100%). Full suite: 23/23 passed.)
+
 ---
 **Ralph stop condition:** when every checkbox above is `[x]` AND each verification step has a
 linked artifact (test file, CI run, or bench_results/*.json) — not just a claim in this file.
