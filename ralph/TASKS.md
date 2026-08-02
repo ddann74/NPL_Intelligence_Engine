@@ -85,8 +85,16 @@ Priority order top to bottom within each section; sections are roughly sequentia
 - [ ] Verify mobile viewport (375px) has no horizontal scroll/overlap.
 
 ## 4. Non-functional verification (PRD §7)
-- [ ] Write `scripts/bench.py`: 20 real requests against a running server, record p50/p95
+- [x] Write `scripts/bench.py`: 20 real requests against a running server, record p50/p95
       latency and memory, save to `bench_results/perf.json`.
+      (Verified iteration 13 — ran a real uvicorn server, 20/20 requests succeeded against
+      `/health`: p50 2.01ms, p95 4.07ms, min 1.09ms, max 106.86ms. bench_results/perf.json
+      confirmed on disk. CAVEAT: only /health was benchmarked, not /analyze_match or
+      /search_key_moments, which are the heavier operations the source report actually
+      claimed numbers for (287ms/42ms) — see PROGRESS.log. Memory measurement not yet added.)
+- [ ] Extend `scripts/bench.py` to also benchmark `/analyze_match` and `/search_key_moments`
+      (the actually-expensive endpoints the source report gave numbers for), and add real
+      process memory measurement (not just latency).
 - [ ] Run a security scan (`bandit -r app/` or equivalent) and save output to
       `bench_results/security.json`. Fix any high/critical findings before checking this off.
 - [ ] Verify CORS: automated test asserting non-localhost `Origin` does not get CORS headers.

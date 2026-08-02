@@ -1,0 +1,10 @@
+{
+  "base_url": "http://127.0.0.1:8001",
+  "requests_attempted": 20,
+  "requests_succeeded": 20,
+  "requests_failed": 0,
+  "p50_ms": 2.01,
+  "p95_ms": 4.07,
+  "min_ms": 1.09,
+  "max_ms": 106.86
+}
