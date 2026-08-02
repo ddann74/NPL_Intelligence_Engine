@@ -74,10 +74,13 @@ Priority order top to bottom within each section; sections are roughly sequentia
       integration claimed in the source report.
 
 ## 3. Frontend
-- [ ] Build `index.html` per PRD §6.3: URL input, "Detect Key Moments" button, search box,
+- [x] Build `index.html` per PRD §6.3: URL input, "Detect Key Moments" button, search box,
       "Load Sample", "Clear", results list.
       Verify: manual check + a basic Playwright/Selenium smoke test if feasible, otherwise
       documented manual test steps in `MANUAL_TESTS.md`.
+      (Verified iteration 12 — required element ids confirmed present via script, embedded
+      JS passes `node --check`. Real browser smoke test NOT feasible in this sandbox; 6
+      manual test steps documented in MANUAL_TESTS.md for a human to run and record.)
 - [ ] Verify "server not running" state renders a clear message, not a blank page.
 - [ ] Verify mobile viewport (375px) has no horizontal scroll/overlap.
 

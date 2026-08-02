@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NPL NSW Intelligence Engine</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --pitch: #0e2e24;
+    --pitch-line: #1c4a3a;
+    --chalk: #f2efe6;
+    --chalk-dim: #b9c4bd;
+    --goal-gold: #d9a441;
+    --card-yellow: #e6c14a;
+    --card-red: #c4453a;
+    --sub-blue: #6a9bb8;
+    --penalty-violet: #9b7fc4;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--pitch);
+    background-image:
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.02) 0px, rgba(255,255,255,0.02) 1px, transparent 1px, transparent 48px);
+    color: var(--chalk);
+    font-family: 'Inter', system-ui, sans-serif;
+    min-height: 100vh;
+  }
+
+  header {
+    padding: 28px 20px 20px;
+    text-align: center;
+    border-bottom: 1px solid var(--pitch-line);
+  }
+
+  header h1 {
+    font-family: 'Oswald', sans-serif;
+    font-weight: 700;
+    font-size: clamp(22px, 5vw, 34px);
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    margin: 0;
+  }
+
+  header .eyebrow {
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--goal-gold);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  main {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 24px 16px 60px;
+  }
+
+  .panel {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--pitch-line);
+    border-radius: 10px;
+    padding: 18px;
+    margin-bottom: 18px;
+  }
+
+  label {
+    display: block;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--chalk-dim);
+    margin-bottom: 8px;
+  }
+
+  .row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  input[type="text"] {
+    flex: 1 1 220px;
+    background: rgba(0,0,0,0.25);
+    border: 1px solid var(--pitch-line);
+    border-radius: 6px;
+    color: var(--chalk);
+    padding: 11px 12px;
+    font-size: 14px;
+    font-family: 'Inter', sans-serif;
+  }
+
+  input[type="text"]:focus, button:focus {
+    outline: 2px solid var(--goal-gold);
+    outline-offset: 1px;
+  }
+
+  input[type="text"]::placeholder { color: #6c7d75; }
+
+  button {
+    border: none;
+    border-radius: 6px;
+    padding: 11px 18px;
+    font-family: 'Oswald', sans-serif;
+    font-weight: 600;
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: transform 0.08s ease, filter 0.15s ease;
+  }
+  button:active { transform: translateY(1px); }
+
+  .btn-primary { background: var(--goal-gold); color: #1a1206; }
+  .btn-primary:hover { filter: brightness(1.08); }
+  .btn-secondary { background: transparent; color: var(--chalk); border: 1px solid var(--pitch-line); }
+  .btn-secondary:hover { background: rgba(255,255,255,0.05); }
+  .btn-ghost { background: transparent; color: var(--chalk-dim); border: 1px solid transparent; }
+  .btn-ghost:hover { color: var(--chalk); }
+
+  #status-banner {
+    display: none;
+    font-family: 'Space Mono', monospace;
+    font-size: 12.5px;
+    padding: 10px 14px;
+    border-radius: 6px;
+    margin-bottom: 16px;
+  }
+  #status-banner.show { display: block; }
+  #status-banner.error { background: rgba(196,69,58,0.15); border: 1px solid var(--card-red); color: #f0b4ae; }
+  #status-banner.info { background: rgba(217,164,65,0.12); border: 1px solid var(--goal-gold); color: var(--chalk); }
+
+  .results-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin: 26px 0 12px;
+  }
+
+  .results-header h2 {
+    font-family: 'Oswald', sans-serif;
+    font-size: 15px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin: 0;
+    color: var(--chalk-dim);
+  }
+
+  .summary-line {
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--chalk-dim);
+  }
+
+  ul#moment-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  li.moment {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 14px 12px;
+    border-left: 3px solid var(--pitch-line);
+    background: rgba(255,255,255,0.02);
+    border-radius: 4px;
+    margin-bottom: 8px;
+  }
+
+  li.moment[data-type="goal"], li.moment[data-type="own_goal"] { border-left-color: var(--goal-gold); }
+  li.moment[data-type="yellow_card"] { border-left-color: var(--card-yellow); }
+  li.moment[data-type="red_card"] { border-left-color: var(--card-red); }
+  li.moment[data-type="substitution"] { border-left-color: var(--sub-blue); }
+  li.moment[data-type="penalty"] { border-left-color: var(--penalty-violet); }
+
+  .clock {
+    font-family: 'Space Mono', monospace;
+    font-size: 15px;
+    font-weight: 700;
+    background: rgba(0,0,0,0.3);
+    padding: 4px 8px;
+    border-radius: 4px;
+    min-width: 54px;
+    text-align: center;
+    flex-shrink: 0;
+  }
+
+  .moment-body { flex: 1; min-width: 0; }
+
+  .moment-type {
+    font-family: 'Space Mono', monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--chalk-dim);
+    margin-bottom: 3px;
+  }
+
+  .moment-desc { font-size: 14px; line-height: 1.4; }
+
+  .moment-meta {
+    font-size: 12px;
+    color: var(--chalk-dim);
+    margin-top: 4px;
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--chalk-dim);
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    border: 1px dashed var(--pitch-line);
+    border-radius: 10px;
+  }
+
+  @media (max-width: 420px) {
+    .row { flex-direction: column; }
+    button { width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow">NPL NSW</div>
+  <h1>Intelligence Engine</h1>
+</header>
+
+<main>
+
+  <section class="panel">
+    <label for="url-input">Match broadcast URL</label>
+    <div class="row">
+      <input type="text" id="url-input" placeholder="https://www.youtube.com/watch?v=..." />
+      <button class="btn-primary" id="detect-btn">Detect Key Moments</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <label for="search-input">Search stored moments</label>
+    <div class="row">
+      <input type="text" id="search-input" placeholder="goal, red card, substitution..." />
+      <button class="btn-secondary" id="search-btn">Search Moments</button>
+    </div>
+  </section>
+
+  <div class="row" style="margin-bottom: 8px;">
+    <button class="btn-ghost" id="sample-btn">Load Sample</button>
+    <button class="btn-ghost" id="clear-btn">Clear</button>
+  </div>
+
+  <div id="status-banner"></div>
+
+  <div class="results-header">
+    <h2>Key Moments</h2>
+    <span class="summary-line" id="summary-line"></span>
+  </div>
+
+  <ul id="moment-list"></ul>
+  <div class="empty-state" id="empty-state">
+    No moments yet. Analyze a match or load the sample to see results here.
+  </div>
+
+</main>
+
+<script>
+  const API_BASE = 'http://localhost:8000';
+
+  const el = (id) => document.getElementById(id);
+  const listEl = el('moment-list');
+  const emptyEl = el('empty-state');
+  const summaryEl = el('summary-line');
+  const bannerEl = el('status-banner');
+
+  function showBanner(message, type) {
+    bannerEl.textContent = message;
+    bannerEl.className = 'show ' + type;
+  }
+  function hideBanner() {
+    bannerEl.className = '';
+  }
+
+  function renderMoments(moments, summary) {
+    listEl.innerHTML = '';
+    if (!moments || moments.length === 0) {
+      emptyEl.style.display = 'block';
+      summaryEl.textContent = '';
+      return;
+    }
+    emptyEl.style.display = 'none';
+    summaryEl.textContent = summary || '';
+    for (const m of moments) {
+      const li = document.createElement('li');
+      li.className = 'moment';
+      li.dataset.type = m.event_type;
+      li.innerHTML = `
+        <div class="clock">${m.timestamp ?? '--:--'}</div>
+        <div class="moment-body">
+          <div class="moment-type">${(m.event_type || '').replace('_', ' ')}</div>
+          <div class="moment-desc">${escapeHtml(m.description || '')}</div>
+          ${m.player || m.team ? `<div class="moment-meta">${escapeHtml(m.player || '')}${m.player && m.team ? ' · ' : ''}${escapeHtml(m.team || '')}</div>` : ''}
+        </div>
+      `;
+      listEl.appendChild(li);
+    }
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  async function detectMoments() {
+    const url = el('url-input').value.trim();
+    if (!url) {
+      showBanner('Enter a YouTube match URL first.', 'error');
+      return;
+    }
+    hideBanner();
+    try {
+      const resp = await fetch(`${API_BASE}/analyze_match?url=${encodeURIComponent(url)}`, {
+        method: 'POST'
+      });
+      if (!resp.ok) {
+        const body = await resp.json().catch(() => ({}));
+        showBanner(body.detail || `Request failed (${resp.status})`, 'error');
+        return;
+      }
+      const data = await resp.json();
+      renderMoments(data.key_moments, data.summary);
+    } catch (err) {
+      showBanner('Failed to reach the proxy server. Start it with: python mcp_proxy_fixed.py', 'error');
+    }
+  }
+
+  async function searchMoments() {
+    const q = el('search-input').value.trim();
+    if (!q) {
+      showBanner('Enter a search term first.', 'error');
+      return;
+    }
+    hideBanner();
+    try {
+      const resp = await fetch(`${API_BASE}/search_key_moments?q=${encodeURIComponent(q)}`);
+      if (!resp.ok) {
+        showBanner(`Search failed (${resp.status})`, 'error');
+        return;
+      }
+      const data = await resp.json();
+      renderMoments(data.results, `${data.count} result(s) for "${data.query}"`);
+    } catch (err) {
+      showBanner('Failed to reach the proxy server. Start it with: python mcp_proxy_fixed.py', 'error');
+    }
+  }
+
+  function loadSample() {
+    hideBanner();
+    const sample = [
+      { timestamp: '12:34', event_type: 'goal', description: 'Payne fires it into the bottom corner!', confidence: 0.96, player: 'J. Payne', team: 'APIA Leichhardt' },
+      { timestamp: '38:02', event_type: 'yellow_card', description: 'Booked for a late challenge in midfield.', confidence: 0.9, player: '', team: 'Sydney United' },
+      { timestamp: '61:15', event_type: 'substitution', description: 'Fresh legs on as the winger comes off.', confidence: 0.88, player: '', team: 'APIA Leichhardt' },
+      { timestamp: '77:40', event_type: 'red_card', description: 'Straight red for the reckless tackle.', confidence: 0.93, player: '', team: 'Sydney United' },
+    ];
+    renderMoments(sample, '2 goals | 2 cards | 1 substitutions | 4 total moments (sample data)');
+  }
+
+  function clearResults() {
+    hideBanner();
+    renderMoments([], '');
+  }
+
+  el('detect-btn').addEventListener('click', detectMoments);
+  el('search-btn').addEventListener('click', searchMoments);
+  el('sample-btn').addEventListener('click', loadSample);
+  el('clear-btn').addEventListener('click', clearResults);
+  el('url-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') detectMoments(); });
+  el('search-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') searchMoments(); });
+</script>
+
+</body>
+</html>

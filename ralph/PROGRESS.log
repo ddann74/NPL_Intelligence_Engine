@@ -295,3 +295,33 @@ as proof once there's actual integration code to degrade from.
 
 Next unchecked task: "Build index.html per PRD §6.3: URL input, Detect Key Moments button,
 search box, Load Sample, Clear, results list." (TASKS.md #3)
+
+=== Iteration 12 — 2026-08-02 ===
+Task: "Build index.html per PRD §6.3." (TASKS.md #3)
+
+Actions taken:
+- Created index.html: pitch-green/scoreboard-inspired design (Oswald display face, Space
+  Mono for timestamps/data, Inter body), URL input + Detect button, search box, Load
+  Sample, Clear, results list with color-coded left border per event type, empty state,
+  error banner for failed requests, mobile-responsive layout (media query at 420px).
+- Created MANUAL_TESTS.md with 6 documented manual test steps, since a real headless
+  browser isn't available in this sandbox to run Playwright/Selenium.
+
+Verification actually run:
+    Extracted <script> block, ran `node --check` on it -> syntax valid, no errors.
+    Programmatic check that all 10 required element ids exist in the HTML -> all present.
+    (basic structural check: single <html>, closing </html> present)
+
+Status: TASK VERIFIED AND CHECKED OFF, with honest scope: structural/syntax verification
+only. Real rendering/click-through behavior has NOT been confirmed by an actual browser run
+— that's documented as pending manual verification in MANUAL_TESTS.md.
+
+The next two TASKS.md items ("server not running state" and "mobile viewport") both require
+an actual browser and are intentionally left UNCHECKED — they map directly to MANUAL_TESTS.md
+steps 2 and 6. Do not check those boxes until a human (or CI with real browser access) has
+actually run them and recorded the result.
+
+Next unchecked task: manual-verification-only tasks are next in file order but can't be
+completed by this agent in this sandbox — proceeding to Non-functional verification section
+(bench.py) instead, which IS scriptable here. Flagging the skip explicitly rather than
+silently checking anything off.
