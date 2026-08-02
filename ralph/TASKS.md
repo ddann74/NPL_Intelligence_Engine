@@ -20,9 +20,9 @@ Priority order top to bottom within each section; sections are roughly sequentia
       real git-remote/network access) to push and confirm.
 
 ## 1. Detection engine (PRD §6.2)
-- [ ] Port the 6 regex pattern groups (goal, yellow_card, red_card, substitution, penalty,
+- [x] Port the 6 regex pattern groups (goal, yellow_card, red_card, substitution, penalty,
       own_goal) from the report into `app/patterns.py`.
-      Verify: `python -c "import app.patterns"` succeeds.
+      Verify: `python -c "import app.patterns"` succeeds. (Verified iteration 3.)
 - [ ] Write `tests/test_patterns.py` with ≥5 true-positive and ≥3 true-negative transcript
       lines per event type. Verify: `pytest tests/test_patterns.py` all green.
 - [ ] Build/curate a small labeled transcript fixture set in `fixtures/labeled_moments.json`

@@ -52,3 +52,26 @@ Flagged for human review: please push this repo to GitHub and confirm the Action
 shows a green run before considering CI fully done.
 
 Next unchecked task: "Port the 6 regex pattern groups into app/patterns.py." (TASKS.md #1)
+
+=== Iteration 3 — 2026-08-02 ===
+Task: "Port the 6 regex pattern groups into app/patterns.py." (TASKS.md #1)
+
+Actions taken:
+- Created app/patterns.py with PATTERNS dict (goal, yellow_card, red_card, substitution,
+  penalty, own_goal) ported verbatim from the source report section 3.3, plus a
+  classify(text) helper that returns all matching event types for a line of transcript.
+
+Verification actually run:
+    python3 -c "import app.patterns; print(app.patterns.classify('Payne scores from close range!'))"
+    -> import OK
+    -> ['goal']
+
+Status: TASK VERIFIED AND CHECKED OFF.
+
+Flagged for human review: none. Note these patterns are unmodified from the source report
+and have NOT yet been measured for real precision/recall — that's the next two tasks
+(test_patterns.py, then labeled fixture + score_detection.py). Do not treat classify()
+as accurate until that measurement exists.
+
+Next unchecked task: "Write tests/test_patterns.py with >=5 true-positive and >=3
+true-negative transcript lines per event type." (TASKS.md #1)
