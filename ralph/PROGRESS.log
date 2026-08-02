@@ -669,3 +669,36 @@ Verification actually run:
 Status: real bug found and fixed via manual edge-case probing before writing tests (probe
 first, then codify, same discipline as earlier iterations). No TASKS.md checkbox — logged
 as legitimate hardening.
+
+=== Iteration 26 — 2026-08-02 ===
+Task: not a TASKS.md line item — with the reachable hardening work in this sandbox largely
+exhausted, wrote HANDOFF.md to make the remaining genuine blockers actionable for whoever
+picks this up next, rather than continuing to search for marginal busywork.
+
+Actions taken:
+- Created HANDOFF.md: for each of the 4 unchecked TASKS.md items, states exactly what's
+  blocking it (with the real evidence already gathered in this session — the playwright
+  403 error, the no-MCP/no-YouTube-network fact, the no-git-remote fact) and exactly what
+  command/action resolves it. Points to the dependency-injection seam (app/transcript.py +
+  get_transcript_fetcher()) already built for the transcript integration specifically so
+  that drop-in is small when someone does have real MCP/network access.
+
+Verification actually run: confirmed file exists, has 5 section headers matching the 4
+blockers + a "how to keep running the loop yourself" section.
+
+Status: no checkbox to flip — this is a synthesis/handoff artifact, not a TASKS.md item.
+
+=== Session batch summary (iterations 24-26) ===
+No TASKS.md items were blocked-genuinely-blocked (GH Actions execution, real transcript
+integration, 2 browser tests) — all four remain honestly unchecked. Instead:
+  24. Added URL-format + match_id-uniqueness regression tests (real gap: was implemented,
+      untested) — 16/16 suite.
+  25. Found and fixed a real bug via edge-case probing: negative top_k produced a
+      self-contradictory {count: -5, results: []} response — 20/20 suite.
+  26. Wrote HANDOFF.md consolidating exactly what a human needs to do to unblock the 4
+      remaining items, using the concrete evidence already gathered this session.
+
+Cumulative across the full run: 27 commits, 16 TASKS.md items checked off (each with real
+verification), 4 items honestly left unchecked and now clearly documented for handoff, plus
+3 iterations of genuine hardening that found and fixed 2 more real bugs beyond what TASKS.md
+originally anticipated.
