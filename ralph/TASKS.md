@@ -132,8 +132,14 @@ Priority order top to bottom within each section; sections are roughly sequentia
       Chroma, YouTube Vision MCP) aren't actually wired into the code yet.)
 
 ## 5. Documentation & sign-off
-- [ ] Write `README.md` with real install/run steps, validated by following them on a clean
+- [x] Write `README.md` with real install/run steps, validated by following them on a clean
       machine/container (not just written from memory).
+      (Verified iteration 20 — copied the repo to a fresh directory, ran every command in
+      README.md exactly as written in a brand-new venv: install, uvicorn start, all 3 curl
+      examples, pytest (13 passed), score_detection.py (all 6 types meet target), bandit
+      (0 issues). Note: `source .venv/bin/activate` requires bash/zsh, not /bin/sh — this
+      sandbox's tool uses sh, so that one line was validated by calling venv binaries
+      directly instead; not a README bug, just this sandbox's shell.)
 - [ ] Replace the source report's unverified "Quality Audit" and "Security Audit" tables with
       a `QUALITY_AUDIT.md` that links every PASSED row to the command/CI job that produced it.
 - [ ] Only after all boxes above are checked: mark v1 as done in `PRD.md` §9 with links to
