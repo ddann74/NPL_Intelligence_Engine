@@ -59,3 +59,32 @@ def test_analyze_match_invalid_url_returns_4xx():
 def test_analyze_match_missing_url_returns_4xx():
     resp = client.post("/analyze_match")
     assert 400 <= resp.status_code < 500
+
+
+def test_analyze_match_accepts_youtube_url_variations():
+    valid_urls = [
+        "https://www.youtube.com/watch?v=fBQJzP8Rr4E",
+        "https://youtube.com/watch?v=fBQJzP8Rr4E",
+        "https://youtu.be/fBQJzP8Rr4E",
+        "http://www.youtube.com/watch?v=fBQJzP8Rr4E",
+    ]
+    for url in valid_urls:
+        resp = client.post("/analyze_match", params={"url": url})
+        assert resp.status_code == 200, f"Expected 200 for {url}, got {resp.status_code}"
+
+
+def test_analyze_match_rejects_non_youtube_urls():
+    invalid_urls = ["https://vimeo.com/12345", "https://example.com/watch?v=abc", ""]
+    for url in invalid_urls:
+        resp = client.post("/analyze_match", params={"url": url})
+        assert 400 <= resp.status_code < 500, f"Expected 4xx for {url!r}, got {resp.status_code}"
+
+
+def test_analyze_match_ids_are_unique_across_calls():
+    resp1 = client.post(
+        "/analyze_match", params={"url": "https://www.youtube.com/watch?v=fBQJzP8Rr4E"}
+    )
+    resp2 = client.post(
+        "/analyze_match", params={"url": "https://www.youtube.com/watch?v=fBQJzP8Rr4E"}
+    )
+    assert resp1.json()["match_id"] != resp2.json()["match_id"]

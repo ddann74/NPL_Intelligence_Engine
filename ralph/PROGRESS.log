@@ -618,3 +618,30 @@ network access or a human running the 6 steps in MANUAL_TESTS.md by hand.
 Next: rather than continue searching for ways around blocked external-access tasks, doing a
 full clean-room re-validation of everything checked off so far, to catch any drift before
 closing out this session's iterations.
+
+=== Iteration 24 — 2026-08-02 ===
+Task: not a TASKS.md line item — all remaining unchecked items are genuinely blocked on
+external human action (real GitHub push, real MCP/network access, real browser). Doing
+edge-case hardening on existing, unblocked code instead of manufacturing busywork.
+
+Actions taken:
+- Manually probed YOUTUBE_URL_RE against http/https, www/no-www, and youtu.be short-URL
+  forms — confirmed it already handles all correctly (this wasn't previously tested,
+  just implemented).
+- Added 3 real regression tests to tests/test_analyze_match.py: URL format variations
+  (4 valid forms), rejection of non-YouTube URLs (3 invalid forms including empty string),
+  and match_id uniqueness across repeated calls (guards against a UUID collision or
+  caching bug silently reusing IDs).
+
+Verification actually run:
+    pytest tests/test_analyze_match.py -v -> 7 passed
+    pytest -v (full suite) -> 16 passed, 4 warnings (pre-existing httpx deprecation only)
+
+Status: no TASKS.md checkbox to flip (this wasn't a listed task) — logging as legitimate
+hardening work, consistent with PROMPT.md's guidance to split/add tasks when useful gaps
+are found, not to invent unnecessary busywork. This closes a real gap: URL format handling
+was implemented but had zero direct test coverage before this.
+
+Next: continuing hardening in this vein is limited in remaining value — most core paths are
+now covered. Rather than pad further iterations, next step is compiling a clear handoff
+document for what only a human can unblock.
