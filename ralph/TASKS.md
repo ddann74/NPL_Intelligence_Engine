@@ -48,8 +48,9 @@ Priority order top to bottom within each section; sections are roughly sequentia
       re-run `scripts/score_detection.py` and confirm both meet their PRD §9 F1 targets.
 
 ## 2. API (PRD §6.1)
-- [ ] Implement `GET /health` returning `{status, timestamp, version}`.
-      Verify: `pytest tests/test_health.py`.
+- [x] Implement `GET /health` returning `{status, timestamp, version}`.
+      Verify: `pytest tests/test_health.py`. (Verified iteration 8 — 1 passed. Also found and
+      fixed an httpx/starlette version incompatibility; re-verified full clean-venv install.)
 - [ ] Implement `POST /analyze_match?url=` using the detection engine from §1, computing
       `key_moments_count` and `summary` from the actual returned array (no hardcoded strings).
       Verify: `pytest tests/test_analyze_match.py` including a case with a bad URL expecting
