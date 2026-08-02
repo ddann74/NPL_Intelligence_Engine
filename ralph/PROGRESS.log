@@ -570,3 +570,26 @@ validated that step by invoking the venv's binaries directly rather than activat
 
 Next unchecked task: "Replace the source report's unverified Quality Audit and Security
 Audit tables with QUALITY_AUDIT.md linking every PASSED row to evidence." (TASKS.md #5)
+
+=== Iteration 21 — 2026-08-02 ===
+Task: "Replace source report's Quality/Security Audit tables with evidence-linked QUALITY_AUDIT.md." (TASKS.md #5)
+
+Actions taken:
+- Created QUALITY_AUDIT.md mirroring the source report's audit table structure, but every
+  row links to a specific commit hash and command/test file, with honest caveats inline
+  (e.g. synthetic fixture data, vacuous storage-degradation pass, CORS previously missing).
+- Added an explicit "what this audit deliberately does NOT claim" section covering the
+  biggest gaps: real YouTube integration, real-world detection accuracy, real GH Actions
+  execution, and the source report's unsubstantiated match/event/cost figures.
+
+Verification actually run:
+    for each of the 13 commit hashes cited in the document, ran `git cat-file -t <hash>`
+    -> all 13 returned "commit" (i.e. all hashes are real, resolvable commits in this repo,
+    not fabricated references).
+
+Status: TASK VERIFIED AND CHECKED OFF.
+
+Next unchecked task: "Only after all boxes above are checked: mark v1 as done in PRD.md §9
+with links to evidence." Not yet — several boxes remain (real GH Actions confirmation, real
+transcript integration, two frontend manual-browser tests). This last task stays unchecked
+until those are genuinely done, per its own stated condition.

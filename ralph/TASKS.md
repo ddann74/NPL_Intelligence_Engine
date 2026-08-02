@@ -140,8 +140,11 @@ Priority order top to bottom within each section; sections are roughly sequentia
       (0 issues). Note: `source .venv/bin/activate` requires bash/zsh, not /bin/sh — this
       sandbox's tool uses sh, so that one line was validated by calling venv binaries
       directly instead; not a README bug, just this sandbox's shell.)
-- [ ] Replace the source report's unverified "Quality Audit" and "Security Audit" tables with
+- [x] Replace the source report's unverified "Quality Audit" and "Security Audit" tables with
       a `QUALITY_AUDIT.md` that links every PASSED row to the command/CI job that produced it.
+      (Verified iteration 21 — every row links to a real commit hash; all 13 cited hashes
+      confirmed to exist via `git cat-file -t`. Explicitly lists what this audit does NOT
+      claim, including real YouTube integration and real-world detection accuracy.)
 - [ ] Only after all boxes above are checked: mark v1 as done in `PRD.md` §9 with links to
       evidence (CI run, bench_results files).
 
