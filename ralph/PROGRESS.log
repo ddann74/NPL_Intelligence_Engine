@@ -221,3 +221,32 @@ upgrading FastAPI/Starlette together in future.
 
 Next unchecked task: "Implement POST /analyze_match?url= ... computing key_moments_count
 and summary from the actual returned array." (TASKS.md #2)
+
+=== Iteration 9 — 2026-08-02 ===
+Task: "Implement POST /analyze_match?url= ..." (TASKS.md #2)
+
+Actions taken:
+- Added POST /analyze_match to app/main.py: validates URL against a YouTube pattern,
+  400s on invalid/missing URL, runs a transcript through app.patterns.classify(), builds
+  key_moments and computes key_moments_count/summary from the actual returned list (not
+  hardcoded).
+- IMPORTANT, honestly noted: the "transcript" is currently 2 hardcoded lines, not a real
+  fetch from YouTube via TubePilot/yt-dlp MCP. This task was scoped to the API *contract*
+  (shape, status codes, summary math) per TASKS.md wording — the real integration is a
+  separate, harder task I've now added explicitly to TASKS.md so it isn't silently skipped.
+
+Verification actually run:
+    pytest tests/test_analyze_match.py -v -> 3 passed (valid URL returns moments with
+    matching count; invalid URL -> 4xx; missing URL -> 4xx)
+    pytest -v (full suite) -> 7 passed, 2 warnings (pre-existing httpx deprecation notice
+    only, non-fatal)
+
+Status: TASK VERIFIED AND CHECKED OFF (API contract only — see caveat above).
+
+Flagged for human review: do not read "analyze_match works" as "YouTube integration works."
+This is the single biggest gap between what's now verifiably true and what the source
+report originally claimed (transcript extraction from real broadcasts). Added as a new
+TASKS.md item under section 2/3 boundary.
+
+Next unchecked task: "Implement GET /search_key_moments?q=&top_k= with keyword fallback
+search over whatever moments have been stored/analyzed so far." (TASKS.md #2)

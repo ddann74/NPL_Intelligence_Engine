@@ -51,16 +51,23 @@ Priority order top to bottom within each section; sections are roughly sequentia
 - [x] Implement `GET /health` returning `{status, timestamp, version}`.
       Verify: `pytest tests/test_health.py`. (Verified iteration 8 — 1 passed. Also found and
       fixed an httpx/starlette version incompatibility; re-verified full clean-venv install.)
-- [ ] Implement `POST /analyze_match?url=` using the detection engine from §1, computing
+- [x] Implement `POST /analyze_match?url=` using the detection engine from §1, computing
       `key_moments_count` and `summary` from the actual returned array (no hardcoded strings).
       Verify: `pytest tests/test_analyze_match.py` including a case with a bad URL expecting
-      a 4xx.
+      a 4xx. (Verified iteration 9 — 3 passed; full suite 7/7 passed. NOTE: transcript is
+      currently a hardcoded placeholder, not a real MCP/YouTube integration — see PROGRESS.log.)
 - [ ] Implement `GET /search_key_moments?q=&top_k=` with keyword fallback search over
       whatever moments have been stored/analyzed so far.
       Verify: `pytest tests/test_search.py` with fixture data, asserting only relevant
       results are returned for a known query.
 - [ ] Verify storage-degradation requirement (PRD §6.4): run full test suite with
       `POSTGRES_URL`/`CHROMA_PATH` unset. Verify: all tests still pass.
+
+- [ ] Replace the placeholder hardcoded transcript in `analyze_match` with a real
+      transcript-fetching integration (TubePilot MCP / yt-dlp MCP per PRD §4), so the
+      endpoint reflects the actual video instead of two fixed lines. Currently the endpoint
+      contract (shape, status codes, summary math) is verified, but NOT the actual YouTube
+      integration claimed in the source report.
 
 ## 3. Frontend
 - [ ] Build `index.html` per PRD §6.3: URL input, "Detect Key Moments" button, search box,
