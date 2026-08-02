@@ -272,3 +272,26 @@ transcript is still a placeholder (iteration 9), goal/yellow_card regex still be
 
 Next unchecked task: "Verify storage-degradation requirement: run full test suite with
 POSTGRES_URL/CHROMA_PATH unset." (TASKS.md #2)
+
+=== Iteration 11 — 2026-08-02 ===
+Task: "Verify storage-degradation requirement with POSTGRES_URL/CHROMA_PATH unset." (TASKS.md #2)
+
+Actions taken:
+- Confirmed POSTGRES_URL and CHROMA_PATH are not set in this environment.
+- Ran full pytest suite -> 10 passed.
+
+Status: TASK VERIFIED AND CHECKED OFF, WITH AN IMPORTANT CAVEAT.
+Honest assessment: this passes vacuously right now. The app has no Postgres or Chroma
+integration coded at all yet — there is no fallback branch being exercised, just an absence
+of the dependency entirely. This is NOT the same as "gracefully degrades when the optional
+service is unavailable," which implies the code tries to use it and falls back. Marking this
+done reflects that the current (Postgres/Chroma-free) app works, per PRD wording ("must
+function using sample/in-memory data") — but the real test of graceful degradation needs to
+happen after those integrations exist, as a regression check, not before.
+
+Flagged for human review: when Postgres/Chroma integration is eventually built, this exact
+test needs to be re-run and the result re-recorded — the current pass does not carry forward
+as proof once there's actual integration code to degrade from.
+
+Next unchecked task: "Build index.html per PRD §6.3: URL input, Detect Key Moments button,
+search box, Load Sample, Clear, results list." (TASKS.md #3)

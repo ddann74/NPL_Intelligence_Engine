@@ -61,8 +61,11 @@ Priority order top to bottom within each section; sections are roughly sequentia
       Verify: `pytest tests/test_search.py` with fixture data, asserting only relevant
       results are returned for a known query. (Verified iteration 10 — 3 passed; full suite
       10/10 passed.)
-- [ ] Verify storage-degradation requirement (PRD §6.4): run full test suite with
+- [x] Verify storage-degradation requirement (PRD §6.4): run full test suite with
       `POSTGRES_URL`/`CHROMA_PATH` unset. Verify: all tests still pass.
+      (Verified iteration 11 — 10/10 passed. CAVEAT: passes vacuously — no Postgres/Chroma
+      integration exists yet at all, so there's no real fallback logic being exercised.
+      Re-verify this for real once Postgres/Chroma are actually wired in.)
 
 - [ ] Replace the placeholder hardcoded transcript in `analyze_match` with a real
       transcript-fetching integration (TubePilot MCP / yt-dlp MCP per PRD §4), so the
