@@ -174,6 +174,41 @@ Priority order top to bottom within each section; sections are roughly sequentia
       inherent to the ABC pattern and never meant to execute — accepted as-is rather than
       chasing artificial 100%). Full suite: 23/23 passed.)
 
+## 7. Match-report source (added 2026-08-09, direct user request — not a Ralph loop iteration)
+- [x] Add a second, independent source of key-moment evidence: a published match report
+      (prose recap), as opposed to the existing video-commentary transcript source — so the
+      same detection engine can be run against, and eventually calibrated with, an official
+      league/club match report rather than only sample transcript data.
+      (Verified 2026-08-09 — `app/match_report.py`: `MatchReportFetcher` extends
+      `TranscriptFetcher` directly (same `list[str]` contract, no changes needed to
+      `app/patterns.py`), `HttpMatchReportFetcher` does a real HTTP GET + stdlib
+      `html.parser`-based text extraction, `SampleMatchReportFetcher` is the same kind of
+      honest fixed stand-in as `SampleTranscriptFetcher`. New `POST /analyze_match_report`
+      endpoint in `app/main.py`, sharing `_moments_from_lines`/`_build_summary` with
+      `/analyze_match` rather than duplicating the loop. 14 new tests, all passing
+      (`tests/test_match_report.py`, `tests/test_analyze_match_report.py`) — including a
+      real `httpx.MockTransport`-driven test proving script/style HTML is correctly
+      stripped, a non-2xx-status test, a transport-failure test, and an end-to-end test
+      proving the existing `classify()` detects all 6 event types in match-report prose
+      with zero changes to `patterns.py`. Full suite 39/39 passed. `pytest-cov`: 100% on
+      the new file, 99% overall (unchanged from before — the only miss is the pre-existing
+      abstract-method body). `bandit -r app/`: 0 issues. Manually ran a live `uvicorn`
+      server and hit `/analyze_match_report` for real via curl — response matched what the
+      tests predicted, including a genuine pre-existing classifier precedence rule
+      (red_card supersedes yellow_card for "second yellow" text) firing correctly on the
+      new source's sample data, confirmed by reading `app/patterns.py`, not assumed.
+      **Disclosed, not silently skipped:** `HttpMatchReportFetcher` has never fetched a
+      real page. This sandbox's network egress blocks arbitrary external sites — confirmed
+      directly (not assumed) via both a raw `curl` and a `WebFetch` attempt against
+      `mens.nplnsw.com.au`, the real NPL NSW official site, both returned a blocked
+      response, the same restriction already documented in `app/transcript.py` for
+      YouTube. `get_match_report_fetcher()`'s default is therefore
+      `SampleMatchReportFetcher`, not `HttpMatchReportFetcher` — using the real one as the
+      default would silently fail every request in this environment rather than degrade
+      honestly. Swap the default once run somewhere with real network access; the first
+      live fetch there is the real test of whether an actual match-report page's HTML
+      parses into usable lines.)
+
 ---
 **Ralph stop condition:** when every checkbox above is `[x]` AND each verification step has a
 linked artifact (test file, CI run, or bench_results/*.json) — not just a claim in this file.

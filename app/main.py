@@ -11,6 +11,7 @@ from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+from app.match_report import MatchReportFetchError, MatchReportFetcher, SampleMatchReportFetcher
 from app.patterns import classify
 from app.transcript import SampleTranscriptFetcher, TranscriptFetcher
 
@@ -37,6 +38,11 @@ app.add_middleware(
 YOUTUBE_URL_RE = re.compile(
     r"^https?://(www\.)?(youtube\.com/watch\?v=|youtu\.be/)[\w-]+"
 )
+
+# Match reports can come from any league/club site, not one fixed domain like
+# YouTube — this only checks for a plausible http(s) URL with a real host,
+# not a specific site.
+HTTP_URL_RE = re.compile(r"^https?://[^\s/]+")
 
 # In-memory store, per PRD.md 6.4 (must degrade gracefully without Postgres/Chroma).
 _MATCHES: dict[str, dict] = {}
@@ -66,6 +72,24 @@ def health():
     }
 
 
+def _moments_from_lines(lines: list[str]) -> list[dict]:
+    """Shared by both /analyze_match (video transcript) and
+    /analyze_match_report (published match report) - same classify() call,
+    same moment shape, regardless of which kind of source the lines came
+    from. See app/match_report.py's module docstring for why a match report
+    reduces to the same list[str] the transcript path already consumes."""
+    moments = []
+    for i, line in enumerate(lines):
+        for event_type in classify(line):
+            moments.append({
+                "timestamp": f"{i:02d}:00",
+                "event_type": event_type,
+                "description": line,
+                "confidence": 0.9,
+            })
+    return moments
+
+
 def _build_summary(moments: list[dict]) -> str:
     """Tally moments by type from the ACTUAL list, not a hardcoded string."""
     counts: dict[str, int] = {}
@@ -90,16 +114,47 @@ def analyze_match(url: str, fetcher: TranscriptFetcher = Depends(get_transcript_
         raise HTTPException(status_code=400, detail="url must be a valid YouTube video URL")
 
     transcript_lines = fetcher.fetch(url)
+    moments = _moments_from_lines(transcript_lines)
 
-    moments = []
-    for i, line in enumerate(transcript_lines):
-        for event_type in classify(line):
-            moments.append({
-                "timestamp": f"{i:02d}:00",
-                "event_type": event_type,
-                "description": line,
-                "confidence": 0.9,
-            })
+    match_id = uuid.uuid4().hex[:8]
+    _MATCHES[match_id] = {"url": url, "moments": moments}
+
+    return AnalyzeMatchResponse(
+        status="success",
+        match_id=match_id,
+        key_moments_count=len(moments),
+        key_moments=[KeyMoment(**m) for m in moments],
+        summary=_build_summary(moments),
+    )
+
+
+# Dependency injection point for the match-report source, same pattern as
+# get_transcript_fetcher above. Defaults to the sample fetcher rather than
+# HttpMatchReportFetcher — this app has no real network access to arbitrary
+# external sites in this build's own sandbox (see app/match_report.py's
+# HttpMatchReportFetcher doc comment), so wiring the real one in as the
+# default here would silently fail every request rather than degrade
+# honestly. Swap this for HttpMatchReportFetcher once run somewhere with
+# real network access. Tests override this via app.dependency_overrides —
+# see tests/test_analyze_match_report.py.
+def get_match_report_fetcher() -> MatchReportFetcher:
+    return SampleMatchReportFetcher()
+
+
+@app.post("/analyze_match_report", response_model=AnalyzeMatchResponse)
+def analyze_match_report(url: str, fetcher: MatchReportFetcher = Depends(get_match_report_fetcher)):
+    if not HTTP_URL_RE.match(url):
+        raise HTTPException(status_code=400, detail="url must be a valid http(s) URL")
+
+    try:
+        report_lines = fetcher.fetch(url)
+    except MatchReportFetchError as e:
+        # A real fetch failure (bad URL, site down) is a problem with the
+        # requested source, not this server — 502, not a bare 500, per
+        # PRD.md 6.1's "clear error, never a silent 500" requirement.
+        raise HTTPException(status_code=502, detail=str(e)) from e
+
+    moments = _moments_from_lines(report_lines)
 
     match_id = uuid.uuid4().hex[:8]
     _MATCHES[match_id] = {"url": url, "moments": moments}

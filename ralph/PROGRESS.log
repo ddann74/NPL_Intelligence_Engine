@@ -735,3 +735,65 @@ This is now genuinely close to the practical ceiling of what's improvable withou
 access. Remaining unblocked opportunities are increasingly marginal (e.g. chasing the last
 1% of an inherently-unreachable abstract method body would be busywork, not value). The 4
 items in HANDOFF.md remain the actual next steps that matter.
+
+=== 2026-08-09 — Match-report source added (direct user request, not a Ralph iteration) ===
+User asked to add a source for match reports "if you don't already have one" — confirmed via
+grep across the whole repo that no such thing existed yet (the earlier task list this session
+carried a completed-looking "match-report calibration module" item, but that referred to a
+different, unrelated repo from elsewhere in a long multi-project session — not real, checked
+work in this one).
+
+User was asked one clarifying question first, since it materially changed the design: should
+match-report text come from a live URL fetch, pasted text, or both. Answer: URL fetch.
+
+Before writing any fetch code, tried to find and reach a real NPL NSW match-report page:
+- WebSearch found the real official site: mens.nplnsw.com.au.
+- `curl -v` against it: blocked by this sandbox's egress proxy (403 on the CONNECT tunnel).
+- WebFetch against the same URL: also blocked (EGRESS_BLOCKED).
+Same restriction category already documented in app/transcript.py for YouTube — reported to
+the user plainly rather than silently building something unverifiable and calling it done.
+
+Actions taken:
+- app/match_report.py: MatchReportFetcher(TranscriptFetcher) — deliberately the SAME
+  interface as the transcript source (both reduce to list[str] fed through the same
+  classify()), not a parallel one. HttpMatchReportFetcher does a real httpx GET + a small
+  stdlib html.parser-based text extractor (no new HTML-parsing dependency — html.parser
+  already does everything this needs: strip script/style/head, collect the rest).
+  SampleMatchReportFetcher is a fixed synthetic report (same honesty convention as
+  SampleTranscriptFetcher), deliberately written to exercise all 6 event types.
+- app/main.py: new POST /analyze_match_report endpoint, its own get_match_report_fetcher()
+  dependency-injection point (defaults to the SAMPLE fetcher, not the real HTTP one — see
+  below for why), its own HTTP_URL_RE (not YOUTUBE_URL_RE — a match report isn't a YouTube
+  URL), MatchReportFetchError caught and turned into a 502 with a clear detail message, never
+  a bare 500. Refactored the moment-building loop out of analyze_match into
+  _moments_from_lines() so both endpoints share it instead of duplicating it.
+- tests/test_match_report.py (7 tests): HttpMatchReportFetcher driven through a REAL
+  httpx.MockTransport with realistic canned HTML (script/style noise + real sentences) — not
+  a mock of the fetcher class itself. Confirms script/style content is actually stripped, a
+  non-2xx status raises MatchReportFetchError, a transport-level connection failure also
+  raises it (not an unhandled exception), and — the actual point of this feature — the
+  existing classify() correctly detects goal/yellow_card/red_card/penalty/substitution/
+  own_goal in match-report prose with zero changes to patterns.py.
+- tests/test_analyze_match_report.py (7 tests): same conventions as test_analyze_match.py —
+  proves the endpoint uses the injected fetcher (not hardcoded data), accepts non-YouTube
+  http(s) URLs, rejects invalid ones with 4xx, turns a fetcher failure into 502 not 500, and
+  that match-report-sourced moments land in the same in-memory store /search_key_moments
+  already reads, with no separate search path needed.
+
+Verification actually run:
+    pytest -v (full suite) -> 39 passed (25 pre-existing + 14 new)
+    pytest --cov=app --cov-report=term-missing -> 99% overall (unchanged), match_report.py
+        itself 100% covered
+    bandit -r app/ -> 0 issues, 312 lines scanned
+    Ran a real uvicorn server (port 8010) and hit /analyze_match_report live via curl —
+        response matched test predictions exactly, including a genuine pre-existing
+        classifier precedence rule (red_card supersedes yellow_card for "second yellow"
+        text, documented in patterns.py) firing correctly on the new sample data — this was
+        actually checked against the real patterns.py source, not assumed, when the live
+        response didn't match my first guess.
+
+Status: DONE for what's achievable in this sandbox. HttpMatchReportFetcher's real-fetch path
+is genuinely untested end-to-end (see the egress-blocked finding above) — this is disclosed
+in the file's own doc comment and in TASKS.md section 7, not hidden. The default fetcher
+wired into the API is the sample one specifically so this doesn't silently pretend to work
+against real sites it's never actually reached.

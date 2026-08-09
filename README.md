@@ -11,9 +11,14 @@ behind it — see `ralph/PROGRESS.log` for the full history, including bugs foun
 along the way.
 
 **What's real right now:** the API, the detection patterns (regex-based), the frontend, CI
-config, a security scan, and CORS. **What's still a stand-in:** transcript fetching
-(`app/transcript.py`'s `SampleTranscriptFetcher` always returns the same 2 lines — there's no
-real YouTube/MCP integration yet). See `ralph/TASKS.md` for exactly what's left.
+config, a security scan, CORS, and a second key-moment source — published match reports —
+alongside the video-commentary transcript source. **What's still a stand-in:** transcript
+fetching (`app/transcript.py`'s `SampleTranscriptFetcher` always returns the same 2 lines —
+there's no real YouTube/MCP integration yet), and `HttpMatchReportFetcher`
+(`app/match_report.py`) has never fetched a real page — this sandbox's network egress blocks
+arbitrary external sites (confirmed directly against the real NPL NSW site,
+mens.nplnsw.com.au — see `ralph/TASKS.md` section 7), the same restriction already
+documented for YouTube. See `ralph/TASKS.md` for exactly what's left.
 
 ## Requirements
 
@@ -45,6 +50,10 @@ curl http://localhost:8000/health
 ```bash
 # Analyze a match (currently returns fixed sample moments — see "What's still a stand-in" above)
 curl -X POST "http://localhost:8000/analyze_match?url=https://www.youtube.com/watch?v=fBQJzP8Rr4E"
+
+# Analyze a published match report instead of a video (currently returns fixed sample
+# moments via SampleMatchReportFetcher — see "What's still a stand-in" above)
+curl -X POST "http://localhost:8000/analyze_match_report?url=https://example-club.com/reports/round-14"
 
 # Search stored moments
 curl "http://localhost:8000/search_key_moments?q=goal"
@@ -92,9 +101,15 @@ bandit -r app/
 
 ```
 app/
-  main.py         FastAPI app: /health, /analyze_match, /search_key_moments
+  main.py         FastAPI app: /health, /analyze_match, /analyze_match_report,
+                  /search_key_moments
   patterns.py     Regex-based event detection (goal, card, sub, penalty, own_goal)
   transcript.py   Pluggable transcript-fetcher interface (currently sample-data only)
+  match_report.py Pluggable match-report-fetcher interface — same TranscriptFetcher
+                  contract as transcript.py, so classify() works unmodified on either
+                  source. HttpMatchReportFetcher does a real HTTP GET + HTML-to-text
+                  extraction (untested against a real site — see above); SampleMatchReportFetcher
+                  is the wired-in default for the same reason SampleTranscriptFetcher is.
 tests/            pytest suite — run before trusting any change
 fixtures/         Synthetic labeled data for scoring detection accuracy
 scripts/
@@ -112,5 +127,8 @@ MANUAL_TESTS.md   Frontend checks that need a real browser, not yet run in this 
 ## Contributing / continuing the build
 
 See `ralph/README.md` for how the autonomous build loop works, and `ralph/TASKS.md` for
-exactly what's left — most notably, wiring up a real transcript source instead of the
-current placeholder.
+exactly what's left — most notably, wiring up a real transcript source and a real
+match-report source (`HttpMatchReportFetcher`) instead of the current sample-data
+placeholders for both. Neither has been reachable from this build's own sandbox (YouTube and
+`mens.nplnsw.com.au` are both blocked by its network egress) — the first real test of either
+is running this app somewhere with normal internet access and pointing it at a real URL.
