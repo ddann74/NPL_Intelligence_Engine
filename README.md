@@ -57,6 +57,21 @@ curl -X POST "http://localhost:8000/analyze_match_report?url=https://example-clu
 
 # Search stored moments
 curl "http://localhost:8000/search_key_moments?q=goal"
+
+# Estimate a video timestamp for each key moment of an already-analyzed match report,
+# given an already-known YouTube video - this endpoint never looks up or verifies the
+# video itself (no YouTube access exists in this build), only estimates from reference
+# points you supply. Full-match mode (interpolates between known minute<->timestamp
+# points, factoring in stoppage time by extending the last segment's own rate forward):
+curl -X POST "http://localhost:8000/anchor_match_report_video?match_id=<id from analyze_match_report>" \
+  -H "Content-Type: application/json" \
+  -d '{"anchors":[{"match_minute":0,"video_timestamp_seconds":15},{"match_minute":45,"video_timestamp_seconds":3330}]}'
+
+# Highlights mode instead (matches events to the video's own chapter markers, no
+# interpolation - a highlights reel has no real-time relationship to match-minutes):
+curl -X POST "http://localhost:8000/anchor_match_report_video?match_id=<id>" \
+  -H "Content-Type: application/json" \
+  -d '{"chapter_text":"0:00 Intro\n2:15 GOAL - Payne opens the scoring\n"}'
 ```
 
 ## Open the frontend
@@ -102,7 +117,7 @@ bandit -r app/
 ```
 app/
   main.py         FastAPI app: /health, /analyze_match, /analyze_match_report,
-                  /search_key_moments
+                  /anchor_match_report_video, /search_key_moments
   patterns.py     Regex-based event detection (goal, card, sub, penalty, own_goal)
   transcript.py   Pluggable transcript-fetcher interface (currently sample-data only)
   match_report.py Pluggable match-report-fetcher interface — same TranscriptFetcher
@@ -110,6 +125,12 @@ app/
                   source. HttpMatchReportFetcher does a real HTTP GET + HTML-to-text
                   extraction (untested against a real site — see above); SampleMatchReportFetcher
                   is the wired-in default for the same reason SampleTranscriptFetcher is.
+  match_time.py   Parses a match-clock minute out of one report line (exact or a
+                  disclosed best-guess estimate for vague phrasing) — no video access.
+  video_anchor.py Maps a match-minute to a video timestamp from caller-supplied
+                  reference points (interpolation for a full match, chapter-marker
+                  matching for a highlights reel) — this app has no way to determine
+                  those points itself, see the module's own doc comment.
 tests/            pytest suite — run before trusting any change
 fixtures/         Synthetic labeled data for scoring detection accuracy
 scripts/

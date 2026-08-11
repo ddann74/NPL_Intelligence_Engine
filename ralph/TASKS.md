@@ -209,6 +209,64 @@ Priority order top to bottom within each section; sections are roughly sequentia
       live fetch there is the real test of whether an actual match-report page's HTML
       parses into usable lines.)
 
+## 8. Match-report-to-video timestamp anchoring (added 2026-08-11, direct user request — not a Ralph loop iteration)
+- [x] Given a match report already analyzed via `/analyze_match_report`, estimate a video
+      timestamp for each of its key moments in an already-known YouTube video — explicitly
+      NOT automatic video discovery (this sandbox has no network access to YouTube, same
+      restriction documented in section 7 above and `app/transcript.py`), and explicitly
+      NOT real video analysis (no video/audio tooling of any kind exists in this
+      environment — confirmed by checking for `ffmpeg`, not assumed). Anchoring works
+      entirely from reference points the caller supplies.
+      (Verified 2026-08-11 — two new modules:
+      - `app/match_time.py`: `extract_minute()` parses a match-clock minute out of one
+        report line — exact ("12th minute", "90+3"), or an estimated best guess for vague
+        phrasing ("in the second half" → range midpoint, "twenty minutes remaining" → 90
+        minus that many, bare "stoppage time" → 90 + a placeholder default) — per explicit
+        user decision, every line with ANY temporal language gets a single best-guess
+        minute, never a bare refusal; a line with NO temporal language at all still
+        correctly returns `None`, which is a different situation. Handles both spelled-out
+        number words ("twenty") and digits — the real `SampleMatchReportFetcher` fixture
+        text uses the word form, and the first version of this only handled digits, caught
+        by `tests/test_match_time.py`'s fixture-line test, not assumed working.
+      - `app/video_anchor.py`: `interpolate_timestamp()` does piecewise-linear
+        interpolation between caller-supplied (match_minute, video_timestamp) anchor
+        points for a full-match broadcast, and — per explicit user decision — factors in
+        stoppage time by extending the enclosing half's own observed rate forward past its
+        nominal end (45/90) rather than refusing past the last given anchor, capped at
+        `MAX_STOPPAGE_EXTRAPOLATION_MINUTES` past `MATCH_REGULATION_MINUTES` (both
+        UNCONFIRMED placeholders, isolated at the top of their modules). The first version
+        of this capped extrapolation distance from the *last anchor* rather than from the
+        match's own regulation length, which wrongly refused ordinary second-half minutes
+        that simply had no second bracketing anchor — caught by
+        `tests/test_video_anchor.py`, not assumed correct on the first attempt.
+        `parse_chapter_markers()`/`match_chapter_to_event()` handle the other real case —
+        an edited highlights video, where no minute-to-timestamp math applies at all — by
+        parsing the video description's own chapter list (YouTube's own "0:00 Intro"
+        convention) and matching a report event to a chapter only if `classify()` (the
+        same, already-tested function from `app/patterns.py`) assigns them the same
+        event_type — no invented text-similarity scoring.
+      - New `POST /anchor_match_report_video` endpoint in `app/main.py`: 404 for an
+        unknown `match_id`, chapter matches take priority over interpolated/extrapolated
+        estimates per moment when both are supplied, `anchor_method` is always one of
+        `"chapter_match"`/`"interpolated"`/`"extrapolated"`/`"unavailable"` — never silent
+        about which (if any) applies to a given moment.
+      42 new tests across `tests/test_match_time.py`, `tests/test_video_anchor.py`,
+      `tests/test_anchor_endpoint.py` — including the two real bugs above, both caught by
+      a failing test before being fixed, not found by inspection. Full suite 71/71 passed.
+      `pytest-cov`: 100% on all three touched/new files, 100% overall. `bandit -r app/`: 0
+      issues. Manually ran a live `uvicorn` server and hit `/anchor_match_report_video` for
+      real via curl in both anchor modes — interpolation/extrapolation and chapter
+      matching — output matched what the tests predicted.
+      **Disclosed, not silently skipped:** this endpoint never verifies that the video it's
+      anchoring against actually is the right match, or that it's even a real video at
+      all — that identification step happens entirely outside this app, by whoever
+      supplies the anchors/chapter text. Discovering candidate videos was tried via
+      `WebSearch` during design (found a real match: the sample report's "NPL NSW Round
+      14: APIA Leichhardt 3-1 Sydney United 58" pairs with a real YouTube video titled
+      "NPL Men's NSW Round 14 Highlights – APIA Leichhardt FC v Sydney United 58"), but
+      that's a tool available to the person operating this session, not to the deployed
+      app itself, which still has zero YouTube network access.)
+
 ---
 **Ralph stop condition:** when every checkbox above is `[x]` AND each verification step has a
 linked artifact (test file, CI run, or bench_results/*.json) — not just a claim in this file.

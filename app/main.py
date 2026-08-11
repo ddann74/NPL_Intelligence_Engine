@@ -12,8 +12,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from app.match_report import MatchReportFetchError, MatchReportFetcher, SampleMatchReportFetcher
+from app.match_time import extract_minute
 from app.patterns import classify
 from app.transcript import SampleTranscriptFetcher, TranscriptFetcher
+from app.video_anchor import AnchorPoint, interpolate_timestamp, match_chapter_to_event, parse_chapter_markers
 
 APP_VERSION = "0.1.0-dev"  # NOT the source report's "3.0.0" — this is a fresh, verified build.
 
@@ -61,6 +63,36 @@ class AnalyzeMatchResponse(BaseModel):
     key_moments_count: int
     key_moments: list[KeyMoment]
     summary: str
+
+
+class AnchorPointIn(BaseModel):
+    """A known (match-minute -> video-timestamp) correspondence the caller
+    supplies - e.g. kickoff, second-half restart. See app/video_anchor.py's
+    module docstring for why this app can't determine these itself."""
+    match_minute: float
+    video_timestamp_seconds: int
+
+
+class AnchorRequest(BaseModel):
+    # Both are optional and independent: anchors drive interpolation
+    # (full-match video), chapter_text drives direct chapter matching
+    # (highlights video). Supplying both lets chapter matches take priority
+    # per event, falling back to interpolation only where no chapter
+    # matched - see anchor_match_report_video below.
+    anchors: list[AnchorPointIn] = []
+    chapter_text: str = ""
+
+
+class AnchoredKeyMoment(KeyMoment):
+    parsed_minute: float | None
+    minute_confidence: str | None  # "exact" | "estimated" | None
+    video_timestamp_seconds: int | None
+    anchor_method: str  # "chapter_match" | "interpolated" | "extrapolated" | "unavailable"
+
+
+class AnchorMatchResponse(BaseModel):
+    match_id: str
+    key_moments: list[AnchoredKeyMoment]
 
 
 @app.get("/health")
@@ -165,6 +197,56 @@ def analyze_match_report(url: str, fetcher: MatchReportFetcher = Depends(get_mat
         key_moments_count=len(moments),
         key_moments=[KeyMoment(**m) for m in moments],
         summary=_build_summary(moments),
+    )
+
+
+@app.post("/anchor_match_report_video", response_model=AnchorMatchResponse)
+def anchor_match_report_video(match_id: str, request: AnchorRequest):
+    """
+    Estimates a video timestamp for each of an already-analyzed match's key
+    moments, given reference points the caller supplies about a YouTube
+    video they've already identified as the right one - this endpoint
+    never looks up or verifies the video itself, see app/video_anchor.py's
+    module docstring for why.
+
+    Per event, in order: a chapter match (exact, from chapter_text) wins
+    over an interpolated/extrapolated estimate (from anchors) when both are
+    available, since a chapter marker is a real fact about the video and an
+    interpolation is only ever an estimate.
+    """
+    if match_id not in _MATCHES:
+        raise HTTPException(status_code=404, detail=f"no match found for match_id={match_id!r}")
+
+    chapters = parse_chapter_markers(request.chapter_text) if request.chapter_text else []
+    anchors = [AnchorPoint(a.match_minute, a.video_timestamp_seconds) for a in request.anchors]
+
+    anchored_moments = []
+    for m in _MATCHES[match_id]["moments"]:
+        parsed = extract_minute(m["description"])
+        video_timestamp_seconds = None
+        anchor_method = "unavailable"
+
+        chapter_hit = match_chapter_to_event(m["event_type"], chapters) if chapters else None
+        if chapter_hit is not None:
+            video_timestamp_seconds, _label = chapter_hit
+            anchor_method = "chapter_match"
+        elif parsed is not None and anchors:
+            interpolated = interpolate_timestamp(parsed.minute, anchors)
+            if interpolated is not None:
+                video_timestamp_seconds, anchor_method = interpolated
+
+        anchored_moments.append({
+            **m,
+            "parsed_minute": parsed.minute if parsed else None,
+            "minute_confidence": parsed.confidence if parsed else None,
+            "video_timestamp_seconds": video_timestamp_seconds,
+            "anchor_method": anchor_method,
+        })
+
+    _MATCHES[match_id]["moments"] = anchored_moments
+    return AnchorMatchResponse(
+        match_id=match_id,
+        key_moments=[AnchoredKeyMoment(**m) for m in anchored_moments],
     )
 
 
