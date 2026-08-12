@@ -871,3 +871,30 @@ human step by design, disclosed in both TASKS.md section 8 and this entry, not h
 A follow-up question ("can you build a tool that monitors the match clock from the video
 itself") was answered no, for the same underlying reason this whole feature is anchor-based
 rather than automatic: no video/audio access or tooling exists in this sandbox at all.
+
+=== 2026-08-12 — HANDOFF.md correction + independent re-confirmation of YouTube blocker (direct user request, not a Ralph iteration) ===
+
+HANDOFF.md was stale relative to ralph/TASKS.md's actual current state: it listed 4 open
+blockers (CI confirmation, real transcript fetcher, and both frontend browser tests), but
+TASKS.md already showed 3 of those 4 checked off with real evidence (CI: section 0, real
+GitHub Actions run URLs; frontend tests: section 3, verified via scripts/verify_frontend.py).
+Rewrote HANDOFF.md to match reality - only the real transcript fetcher remains open.
+
+Also independently re-tested the YouTube network-access blocker in this session (a different
+build environment from whichever one originally confirmed it), since the user directly asked
+whether YouTube access is possible:
+    curl -sS -m 10 -o /dev/null -w "HTTP %{http_code}\n" "https://www.youtube.com"
+        -> curl: (56) CONNECT tunnel failed, response 403
+    curl ... "https://www.youtube.com/watch?v=fBQJzP8Rr4E" -> same, 403 on CONNECT tunnel
+    curl ... "https://www.googlevideo.com" -> same, 403 on CONNECT tunnel
+    WebFetch tool against "https://www.youtube.com/watch?v=fBQJzP8Rr4E"
+        -> {"error_type":"EGRESS_BLOCKED","domain":"www.youtube.com","message":"Access to
+           www.youtube.com is blocked by the network egress proxy."}
+Also checked (via ToolSearch) for any connected MCP server offering YouTube/video/transcript
+access in this session - none found.
+
+Result: confirmed again, via two independent tools (raw curl and WebFetch) rather than
+assumed, that this environment cannot reach YouTube. Same conclusion as every prior build
+environment this repo has been worked in. The real transcript fetcher genuinely needs either
+an environment with broader network egress or a connected YouTube-capable MCP server -
+neither exists here either.
