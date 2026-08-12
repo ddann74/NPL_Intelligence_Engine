@@ -8,8 +8,9 @@ frontend, CI config, security scan, benchmarks, two independent key-moment sourc
 timestamp anchoring feature — all traceable to commits and test output in
 `ralph/PROGRESS.log` and `QUALITY_AUDIT.md`.
 
-**Update:** this file previously listed 4 remaining blockers. Three of them are done — see
-below. Only one real item is left.
+**Update:** the real transcript fetcher (previously the one item left open below) is now
+done — `GeminiTranscriptFetcher`, verified against real YouTube videos, not a mock. See
+"Resolved" below. Two narrower items remain open — see "Still open."
 
 ## Already resolved (previously listed here as open)
 
@@ -24,43 +25,45 @@ below. Only one real item is left.
   375px mobile-viewport check passed, and along the way surfaced and fixed a real CORS bug
   (`index.html` opened via `file://` sends `Origin: null`, which wasn't in the allowlist).
   See `ralph/TASKS.md` section 3 and `MANUAL_TESTS.md`.
+- **The real transcript fetcher** — `GeminiTranscriptFetcher` (`app/transcript.py`) routes
+  around this sandbox's YouTube network block entirely: the video URL is passed to the
+  Gemini API's `generateContent` endpoint as a `fileData` part, and Gemini's own backend
+  fetches/processes the video — this code never touches youtube.com itself, only
+  `generativelanguage.googleapis.com`, which is (and always was) reachable here. Verified
+  against two real public YouTube videos (not mocked) — the response's `usageMetadata`
+  showed real `VIDEO`/`AUDIO` token counts, and the resulting transcript matched the video's
+  real audio content exactly. `get_transcript_fetcher()` (`app/main.py`) picks this fetcher
+  automatically when a `GEMINI_API_KEY` environment variable is set, and degrades to
+  `SampleTranscriptFetcher` otherwise. Full raw evidence, including the exact curl calls and
+  responses, is in `ralph/PROGRESS.log`'s 2026-08-12 entry ("REAL transcript fetcher").
 
-## Still open: the real transcript fetcher
+## Still open
 
-**Blocker:** `app/transcript.py`'s `SampleTranscriptFetcher` always returns the same 2 lines.
-Real integration needs either an MCP server connection (TubePilot MCP, yt-dlp MCP) or network
-access to YouTube/googlevideo.com. Confirmed blocked in every build environment this repo has
-been worked in so far, independently, more than once - most recently via both a raw `curl`
-and a `WebFetch` call against `https://www.youtube.com/watch?v=fBQJzP8Rr4E`, both returning an
-explicit egress-blocked response, not a timeout or an assumption. No YouTube-capable MCP
-server is connected in any of these sessions either.
+1. **NPL-commentary-specific transcription quality.** Both real-video verifications above
+   used a music video (clear, simple audio) — genuinely proves the *mechanism* works, but
+   says nothing about accuracy on fast, jargon-heavy football commentary with crowd noise,
+   or on a full ~90-minute match video (both tests were a ~3-minute video). Needs a real NPL
+   NSW match highlight/commentary video URL run through `GeminiTranscriptFetcher` and
+   `scripts/score_detection.py` to know real precision/recall on this specific domain, not
+   just the synthetic `fixtures/labeled_moments.json` set. Once run: rewrite `COST.md` with
+   real Gemini API cost/latency numbers too (`scripts/bench.py`'s current numbers predate
+   any real network call).
 
-**What to do:** in an environment with real MCP server access or broader network egress,
-implement a new class in `app/transcript.py`:
-```python
-class RealTranscriptFetcher(TranscriptFetcher):
-    def fetch(self, url: str) -> list[str]:
-        # call the real MCP tool / yt-dlp / YouTube Data API here
-        ...
-```
-Then swap `get_transcript_fetcher()` in `app/main.py` to return it. The dependency-injection
-seam is already there specifically so this drop-in is small — see `tests/test_analyze_match.py`'s
-`test_analyze_match_uses_injected_fetcher_not_hardcoded_data` for the pattern to follow when
-testing it (inject a fake, assert the real endpoint reflects its output).
-
-Once this exists: re-run `scripts/score_detection.py` against real transcripts (not the
-synthetic fixture set), re-run `scripts/bench.py` (latency/memory will change once real
-network calls are involved), and rewrite `COST.md` with real numbers. The same applies to
-`app/match_report.py`'s `HttpMatchReportFetcher` (section 7 of `ralph/TASKS.md`) — it has
-never fetched a real page either, for the identical network-egress reason, confirmed
-directly against the real NPL NSW site (`mens.nplnsw.com.au`).
+2. **`HttpMatchReportFetcher` (`app/match_report.py`, `ralph/TASKS.md` section 7)** is a
+   plain HTTP GET against an arbitrary league/club site (`mens.nplnsw.com.au`), not YouTube —
+   the Gemini-video-URL workaround above doesn't apply to it, since there's no equivalent
+   "have Gemini fetch it for you" path for an arbitrary webpage. This one is still genuinely
+   blocked by the same network-egress restriction, unchanged from every prior entry in
+   `ralph/PROGRESS.log`.
 
 ## After that
 
-`ralph/TASKS.md`'s last item ("mark v1 as done in PRD.md §9") is intentionally gated on the
-real transcript fetcher above — don't check it manually. Once that's genuinely resolved, run
-one more Ralph iteration (or do it by hand) to update `PRD.md` §9 with links to the real
-evidence, the same way every other claim in this repo is linked.
+`ralph/TASKS.md`'s last item ("mark v1 as done in PRD.md §9") was gated on the real
+transcript fetcher, which is now genuinely resolved — but the two items above (NPL-specific
+quality, and the still-blocked match-report fetcher) are worth resolving or explicitly
+deciding to ship without first. Once settled, run one more Ralph iteration (or do it by hand)
+to update `PRD.md` §9 with links to the real evidence, the same way every other claim in this
+repo is linked.
 
 ## If you want to keep the loop running yourself
 

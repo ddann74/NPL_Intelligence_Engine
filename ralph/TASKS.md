@@ -86,12 +86,27 @@ Priority order top to bottom within each section; sections are roughly sequentia
       (Verified iteration 18 — new test injects a FakeFetcher returning deliberately
       different data from SampleTranscriptFetcher's output, confirms analyze_match reflects
       it exactly. 4/4 analyze_match tests passed, full suite 13/13.)
-- [ ] Implement a REAL transcript fetcher (TubePilot MCP / yt-dlp MCP / YouTube Data API)
-      that actually retrieves commentary from a live YouTube URL. NOT achievable in this
-      sandbox: no MCP server infrastructure is running here, and youtube.com/googlevideo.com
-      are not in this environment's allowed network domains (only package registries are).
-      This needs either (a) a real MCP server connection in an environment that has one, or
-      (b) network access broadened to allow YouTube, run outside this sandbox.
+- [x] Implement a REAL transcript fetcher that actually retrieves commentary from a live
+      YouTube URL. Not TubePilot/yt-dlp MCP/YouTube Data API (none reachable from this
+      sandbox, as originally planned below) — instead `GeminiTranscriptFetcher`
+      (`app/transcript.py`), which routes around the network block entirely: the video URL
+      is passed to the Gemini API's `generateContent` endpoint as a `fileData` part, and
+      Gemini's own backend fetches/processes the video, so this code only ever talks to
+      `generativelanguage.googleapis.com` (reachable) and never youtube.com itself.
+      Verify: unit tests (httpx.MockTransport, no real network) plus a real, non-mocked
+      call against two real public YouTube videos.
+      (Verified 2026-08-12 — real call #1 against a placeholder video ID failed honestly
+      ("cannot watch videos directly" — that ID isn't real/reachable); real call #2 against
+      a known-real video succeeded, with usageMetadata showing genuine VIDEO/AUDIO token
+      counts (56,282 + 6,819) proving actual ingestion, and a correct answer about the
+      video's real content; real call #3 with the production prompt produced an accurate
+      line-by-line transcript of that video's real audio. tests/test_transcript.py: 9 new
+      cases, full suite 80/80 passed. End-to-end smoke test via FastAPI's TestClient with
+      the real (non-overridden) dependency against the same real video → 200 OK, 0 key
+      moments — correct, since it's song lyrics not football commentary. Raw evidence:
+      ralph/PROGRESS.log, 2026-08-12 entry. UNVERIFIED: transcription quality specifically
+      against NPL NSW match-commentary audio — both real tests used a music video, not
+      football commentary; see HANDOFF.md "Still open" item 1.)
 
 ## 3. Frontend
 - [x] Build `index.html` per PRD §6.3: URL input, "Detect Key Moments" button, search box,

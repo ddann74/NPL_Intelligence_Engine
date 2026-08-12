@@ -3,6 +3,7 @@ FastAPI application for the NPL NSW Intelligence Engine.
 Endpoints are added incrementally per ralph/TASKS.md section 2 (PRD.md section 6.1).
 """
 
+import os
 import re
 import uuid
 from datetime import datetime, timezone
@@ -14,7 +15,7 @@ from pydantic import BaseModel
 from app.match_report import MatchReportFetchError, MatchReportFetcher, SampleMatchReportFetcher
 from app.match_time import extract_minute
 from app.patterns import classify
-from app.transcript import SampleTranscriptFetcher, TranscriptFetcher
+from app.transcript import GeminiTranscriptFetcher, SampleTranscriptFetcher, TranscriptFetchError, TranscriptFetcher
 from app.video_anchor import AnchorPoint, interpolate_timestamp, match_chapter_to_event, parse_chapter_markers
 
 APP_VERSION = "0.1.0-dev"  # NOT the source report's "3.0.0" — this is a fresh, verified build.
@@ -133,10 +134,14 @@ def _build_summary(moments: list[dict]) -> str:
     return f"{goals} goals | {cards} cards | {subs} substitutions | {len(moments)} total moments"
 
 
-# Dependency injection point: swap this for a real fetcher (TubePilot MCP, yt-dlp MCP,
-# etc.) once one exists. Tests override this via app.dependency_overrides — see
+# Dependency injection point: real fetcher (GeminiTranscriptFetcher) when a Gemini API
+# key is configured, sample fetcher otherwise — same "must degrade gracefully" pattern
+# as get_match_report_fetcher below, rather than crash every request wherever this runs
+# without a key set. Tests override this via app.dependency_overrides — see
 # tests/test_analyze_match.py.
 def get_transcript_fetcher() -> TranscriptFetcher:
+    if os.environ.get("GEMINI_API_KEY"):
+        return GeminiTranscriptFetcher()
     return SampleTranscriptFetcher()
 
 
@@ -145,7 +150,13 @@ def analyze_match(url: str, fetcher: TranscriptFetcher = Depends(get_transcript_
     if not YOUTUBE_URL_RE.match(url):
         raise HTTPException(status_code=400, detail="url must be a valid YouTube video URL")
 
-    transcript_lines = fetcher.fetch(url)
+    try:
+        transcript_lines = fetcher.fetch(url)
+    except TranscriptFetchError as e:
+        # A real fetch failure (bad video, API error) is a problem with the requested
+        # source, not this server — 502, not a bare 500, per PRD.md 6.1's "clear error,
+        # never a silent 500" requirement. Same convention as analyze_match_report below.
+        raise HTTPException(status_code=502, detail=str(e)) from e
     moments = _moments_from_lines(transcript_lines)
 
     match_id = uuid.uuid4().hex[:8]

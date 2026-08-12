@@ -898,3 +898,58 @@ assumed, that this environment cannot reach YouTube. Same conclusion as every pr
 environment this repo has been worked in. The real transcript fetcher genuinely needs either
 an environment with broader network egress or a connected YouTube-capable MCP server -
 neither exists here either.
+
+=== 2026-08-12 — REAL transcript fetcher: GeminiTranscriptFetcher (direct user request, not a Ralph iteration) ===
+
+The blocker documented in every prior entry above (no network access to YouTube from this
+sandbox) turned out to have a real workaround: the Gemini API's generateContent endpoint
+accepts a YouTube URL directly as a `fileData` part and fetches/processes the video on
+Google's own backend — this process never touches youtube.com or googlevideo.com itself,
+only generativelanguage.googleapis.com, which is (and has been, all session) reachable from
+this sandbox. User provided a real Gemini API key to test this.
+
+Verification actually run, in order:
+    1. curl directly against generativelanguage.googleapis.com with a fileData/fileUri
+       pointing at a placeholder video ID (fBQJzP8Rr4E, used only as an untested ID in
+       earlier entries) -> 200 OK, but the model replied "As an AI, I cannot watch videos
+       directly" - the video was NOT actually ingested (that ID is not a real/reachable
+       video).
+    2. Same call against a known-real public video (youtube.com/watch?v=dQw4w9WgXcQ) with a
+       simple question ("what song and artist") -> 200 OK, correct answer ("Never Gonna Give
+       You Up" / Rick Astley), AND usageMetadata showed real VIDEO (56,282 tokens) and AUDIO
+       (6,819 tokens) token counts - proof the video was actually ingested, not answered from
+       the URL/title text alone.
+    3. Same call with the actual production prompt ("transcribe the spoken commentary,
+       one line per sentence, no preamble") against the same real video -> a complete,
+       accurate line-by-line lyric transcript matching the real song, confirming both the
+       mechanism and the exact prompt/parsing format to build against.
+    4. Implemented GeminiTranscriptFetcher (app/transcript.py) + TranscriptFetchError,
+       wired into get_transcript_fetcher() (app/main.py) - picks the real fetcher when
+       GEMINI_API_KEY is set in the environment, falls back to SampleTranscriptFetcher
+       otherwise (same degrade-gracefully pattern as get_match_report_fetcher).
+       /analyze_match now catches TranscriptFetchError -> HTTPException(502), matching
+       /analyze_match_report's existing convention.
+    5. New tests (tests/test_transcript.py, 9 new cases) covering the request/response/
+       error-handling logic via httpx.MockTransport - no real network calls in the test
+       suite itself, same convention as test_match_report.py. Full suite: 80 passed (was
+       71 before this).
+    6. Real end-to-end smoke test: POST /analyze_match against the app's actual FastAPI
+       TestClient (dependency NOT overridden - the real GeminiTranscriptFetcher path), with
+       GEMINI_API_KEY set, against the same real video -> 200 OK, 0 key moments (correct -
+       it's song lyrics, not football commentary, so zero false positives is exactly right,
+       not a failure).
+
+Status: the mechanism is genuinely real and verified end-to-end against a real YouTube
+video, not a mock. UNVERIFIED, disclosed rather than assumed (see GeminiTranscriptFetcher's
+own docstring): transcription quality against actual NPL NSW match-commentary audio
+specifically - both real-video tests here used a music video (clear, simple audio), not
+fast jargon-heavy sports commentary with crowd noise. Also unverified: full 90-minute video
+length, private/unavailable videos, and real usage-volume API cost/rate limits. The API key
+used to verify this was provided directly in chat by the user for testing - it is NOT
+committed anywhere in this repo; GeminiTranscriptFetcher only ever reads it from the
+GEMINI_API_KEY environment variable (or an explicit constructor argument, used only by
+tests with a fake value) at call time.
+
+ralph/TASKS.md's real-transcript-fetcher item and HANDOFF.md are both updated to reflect
+this - see there for what's still actually open (NPL-commentary-specific verification), not
+repeated here.
