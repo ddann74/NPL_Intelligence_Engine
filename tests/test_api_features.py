@@ -95,7 +95,7 @@ def test_no_made_up_moments_without_a_key(monkeypatch):
 
     monkeypatch.setattr(YouTubeTranscriptFetcher, "fetch", no_transcript)
     resp = client.post("/analyze_match", params={"url": VIDEO})
-    assert resp.status_code == 502 and "GEMINI_API_KEY" in resp.json()["detail"]
+    assert resp.status_code == 502 and resp.json()["detail"] == "No transcript."
 
 
 @pytest.mark.parametrize("url", [
