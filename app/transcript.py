@@ -1,25 +1,17 @@
 """
-Pluggable transcript-fetching interface for the NPL NSW Intelligence Engine.
+Where commentary text comes from. Each source implements TranscriptFetcher.fetch() and
+returns lines of text, each optionally starting with its time ("[12:34] ..."), which
+app/commentary.py turns into cues.
 
-Real integrations plug in here by implementing TranscriptFetcher.fetch(). For a long
-time none were wired up — see HANDOFF.md's history and ralph/PROGRESS.log iteration 18
-— because this sandbox has no MCP server infrastructure and no network access to
-YouTube/googlevideo.com directly.
-
-GeminiTranscriptFetcher below is a real one: it routes around that block entirely by
-having the Gemini API's own backend fetch and process the video (this process never
-touches youtube.com), rather than needing this sandbox to reach YouTube itself. See its
-own docstring for verification details.
-
-SampleTranscriptFetcher remains the deterministic, network-free stand-in used as the
-default when no Gemini API key is configured, and in tests — it returns fixed sample
-lines regardless of the URL passed in.
+SampleTranscriptFetcher returns fixed lines and is only used when NPL_SAMPLE_MODE=1.
 """
 
 import os
 from abc import ABC, abstractmethod
 
 import httpx
+
+from app.commentary import format_time, parse_transcript
 
 
 class TranscriptFetcher(ABC):
@@ -51,76 +43,95 @@ class SampleTranscriptFetcher(TranscriptFetcher):
 
 class GeminiTranscriptFetcher(TranscriptFetcher):
     """
-    Real transcript fetcher using the Gemini API's native YouTube video understanding:
-    the video URL is passed directly to generateContent as a `fileData` part, and
-    Gemini's own backend fetches and processes the video — this class itself never
-    makes a request to youtube.com or googlevideo.com, only to
-    generativelanguage.googleapis.com, which (unlike YouTube) IS reachable from this
-    sandbox. This is the first genuinely real, verified-against-a-real-video
-    implementation of this interface in this repo.
+    Real transcript fetcher: the video URL is passed to the Gemini API, whose own backend
+    reads the video. This process never contacts youtube.com.
 
-    Verified directly, not assumed: two real public YouTube videos were fetched and
-    transcribed via this exact API shape from this sandbox (see ralph/PROGRESS.log for
-    the dated entry with the raw evidence). The response's usageMetadata confirmed real
-    VIDEO and AUDIO token counts (tens of thousands of tokens) — proof the video was
-    actually ingested, not that the model just answered from the URL text alone — and
-    the transcribed lyrics/dialogue matched the real video's real audio content exactly.
+    The video is read in 20-minute windows so a full match fits the model's limits, and
+    every line comes back as "[MM:SS] text".
 
-    UNVERIFIED so far: transcription quality against an actual NPL NSW match-commentary
-    video specifically (fast, jargon-heavy sports commentary, often with crowd noise) —
-    both real-video tests used generic, clearly-enunciated audio (a music video), not
-    football commentary. This needs a real NPL NSW highlight/commentary video URL to
-    confirm before trusting it for match analysis, not just for proving the mechanism
-    works. Also unverified: behavior on very long (full 90-minute) match videos, private/
-    unavailable videos, and Gemini API rate limits/cost at any real usage volume — see
-    ralph/TASKS.md.
+    NOT YET RUN ON REAL NPL COMMENTARY. The request fields come from Google's published API
+    description, and the single-request form was tried on two real videos in August 2026
+    (ralph/PROGRESS.log), but the windowed, timestamped form has only been tested against
+    canned responses, because no API key was available where it was written.
     """
 
-    DEFAULT_MODEL = "gemini-2.5-flash"
+    DEFAULT_MODEL = "gemini-3.8-flash"
+    CHUNK_SECONDS = 1200
+    MAX_CHUNKS = 12  # four hours
     _ENDPOINT_TEMPLATE = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     _PROMPT = (
-        "Transcribe the spoken commentary/narration in this video. Output ONLY the "
-        "transcript, one line per sentence or phrase, in chronological order. No "
-        "preamble, no summary, no numbering, no timestamps - just the plain lines of "
-        "what is said, one per line."
+        "Transcribe the spoken football commentary in this video. Output ONLY the transcript, one line "
+        "per sentence or phrase, in chronological order. Start every line with the time it is spoken, as "
+        "[MM:SS] or [H:MM:SS] from the start of the video, then the words exactly as said. No preamble, no "
+        "summary, no numbering. If nobody speaks, output exactly NO SPEECH."
     )
 
     def __init__(
         self,
         api_key: str | None = None,
-        model: str = DEFAULT_MODEL,
+        model: str | None = None,
         client: httpx.Client | None = None,
-        timeout: float = 60.0,
+        timeout: float = 300.0,
     ) -> None:
-        # Reads the environment at construction time, not at call time — an explicit
-        # api_key argument (e.g. from a test) always wins over the environment.
+        # An explicit api_key argument (e.g. from a test) always wins over the environment.
         self._api_key = api_key or os.environ.get("GEMINI_API_KEY")
-        self._model = model
+        self._model = model or os.environ.get("GEMINI_MODEL") or self.DEFAULT_MODEL
         self._client = client or httpx.Client(timeout=timeout)
 
     def fetch(self, url: str) -> list[str]:
         if not self._api_key:
             raise TranscriptFetchError(
-                "GEMINI_API_KEY is not set. GeminiTranscriptFetcher needs a Gemini API "
-                "key (get one free at https://aistudio.google.com/apikey), either passed "
-                "to the constructor or set as the GEMINI_API_KEY environment variable."
+                "GEMINI_API_KEY is not set. Reading a video needs a Gemini API key (get one at "
+                "https://aistudio.google.com/apikey), passed to the constructor or set as the "
+                "GEMINI_API_KEY environment variable."
             )
 
-        endpoint = self._ENDPOINT_TEMPLATE.format(model=self._model)
+        lines: list[str] = []
+        silent = 0
+        for n in range(self.MAX_CHUNKS):
+            start = n * self.CHUNK_SECONDS
+            try:
+                text, reached_end = self._read_window(url, start)
+            except _PastTheEnd:
+                break
+            window = [] if text.strip().upper().startswith("NO SPEECH") else _window_lines(text, start, self.CHUNK_SECONDS)
+            # A transcript that repeats itself means the window lies past the end of the video.
+            if window and window == lines[-len(window):]:
+                break
+            lines.extend(window)
+            silent = 0 if window else silent + 1
+            if reached_end or silent >= 2:  # one silent window can be half-time
+                break
+        if not lines:
+            raise TranscriptFetchError(f"Gemini returned an empty transcript for {url}")
+        return lines
+
+    def _read_window(self, url: str, start: int) -> tuple[str, bool]:
         payload = {
             "contents": [{
                 "parts": [
-                    {"fileData": {"fileUri": url}},
+                    {
+                        "fileData": {"fileUri": url},
+                        "videoMetadata": {
+                            "startOffset": f"{start}s",
+                            "endOffset": f"{start + self.CHUNK_SECONDS}s",
+                            "contentLayers": ["AUDIO"],  # the pictures are not needed for commentary
+                        },
+                    },
                     {"text": self._PROMPT},
                 ]
-            }]
+            }],
+            "generationConfig": {"temperature": 0},
         }
-
+        endpoint = self._ENDPOINT_TEMPLATE.format(model=self._model)
         try:
-            response = self._client.post(endpoint, params={"key": self._api_key}, json=payload)
+            # The key goes in a header, not the URL, so it cannot end up in logs or error messages.
+            response = self._client.post(endpoint, headers={"x-goog-api-key": self._api_key}, json=payload)
         except httpx.HTTPError as e:
             raise TranscriptFetchError(f"Could not reach the Gemini API: {e}") from e
 
+        if response.status_code == 400 and start > 0:
+            raise _PastTheEnd
         if response.status_code >= 400:
             raise TranscriptFetchError(
                 f"Gemini API returned HTTP {response.status_code} for {url}: {response.text[:500]}"
@@ -128,11 +139,34 @@ class GeminiTranscriptFetcher(TranscriptFetcher):
 
         data = response.json()
         try:
-            text = data["candidates"][0]["content"]["parts"][0]["text"]
+            candidate = data["candidates"][0]
+            text = "".join(p.get("text", "") for p in candidate["content"]["parts"] if not p.get("thought"))
         except (KeyError, IndexError) as e:
-            raise TranscriptFetchError(f"Unexpected Gemini API response shape: {data}") from e
+            if start > 0:
+                raise _PastTheEnd from e
+            raise TranscriptFetchError(f"Unexpected Gemini API response shape: {str(data)[:500]}") from e
+        if candidate.get("finishReason") == "MAX_TOKENS":
+            raise TranscriptFetchError(
+                f"Gemini cut the transcript short in the part starting at {format_time(start)}."
+            )
+        return text, _audio_seconds(data) is not None and _audio_seconds(data) < self.CHUNK_SECONDS * 0.9
 
-        lines = [line.strip() for line in text.split("\n") if line.strip()]
-        if not lines:
-            raise TranscriptFetchError(f"Gemini returned an empty transcript for {url}")
-        return lines
+
+class _PastTheEnd(Exception):
+    """The requested window starts after the end of the video."""
+
+
+def _audio_seconds(data: dict) -> float | None:
+    """How much audio Gemini says it read, at its documented 32 tokens a second."""
+    details = data.get("usageMetadata", {}).get("promptTokensDetails") or []
+    tokens = sum(d.get("tokenCount", 0) for d in details if d.get("modality") == "AUDIO")
+    return tokens / 32 if tokens else None
+
+
+def _window_lines(text: str, start: int, length: int) -> list[str]:
+    """Lines of one window, with times measured from the start of the video. The model may
+    count from the start of the window instead; then every time is below the window's start."""
+    cues = parse_transcript(text)
+    times = [c.start for c in cues if c.start is not None]
+    shift = start if times and start and max(times) <= length + 5 and min(times) < start else 0
+    return [f"[{format_time(c.start + shift)}] {c.text}" if c.start is not None else c.text for c in cues]

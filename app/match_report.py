@@ -1,24 +1,18 @@
 """
-Match-report source for the NPL NSW Intelligence Engine.
-
-A published match report (prose recap on a league/club website) and a video
-commentary transcript both reduce to the same thing this engine actually
-consumes: a list[str] of text lines fed through app/patterns.py's classify().
-MatchReportFetcher extends TranscriptFetcher rather than defining a parallel
-interface, so the exact same detection logic — already scored against
-fixtures/labeled_moments.json — works unmodified on match-report text too.
-
-This is genuinely a second, independent source of key-moment evidence for
-the same match, not just an alternate input format — see PRD.md and
-ralph/TASKS.md for the calibration use case this enables (comparing what the
-detector finds in the video transcript against what an official match report
-says happened).
+Match-report source: a published recap on a league website, read as sentences and passed to
+the same detection as commentary. NPL NSW reports also end with a "Match Stats" block, which
+app/official.py reads.
 """
 
+import os
+import re
 from html.parser import HTMLParser
+from urllib.parse import urlsplit
 
 import httpx
 
+from app.commentary import Cue
+from app.match_time import extract_minute
 from app.transcript import TranscriptFetcher
 
 
@@ -34,63 +28,83 @@ class MatchReportFetcher(TranscriptFetcher):
 
 
 class _VisibleTextExtractor(HTMLParser):
-    """Strips <script>/<style>/<head> content and collects the remaining
-    text nodes — a plain-stdlib HTML-to-text pass, not a full DOM parse.
-    Deliberately not BeautifulSoup: this repo has no existing HTML-parsing
-    dependency, and this file's actual job (turn a page into lines of prose
-    for classify() to scan) doesn't need more than what html.parser already
-    gives for free."""
+    """Collects visible text, one line per block element, so "the 17<sup>th</sup> minute"
+    stays in one piece."""
 
-    _SKIP_TAGS = {"script", "style", "noscript", "head"}
+    _SKIP_TAGS = {"script", "style", "noscript", "head", "nav", "footer"}
+    _INLINE_TAGS = {"a", "abbr", "b", "em", "font", "i", "mark", "s", "small", "span", "strong", "sub", "sup", "u"}
 
     def __init__(self) -> None:
         super().__init__()
         self._skip_depth = 0
+        self._parts: list[str] = []
         self.lines: list[str] = []
+
+    def _end_line(self) -> None:
+        text = " ".join("".join(self._parts).split())
+        self._parts = []
+        if text:
+            self.lines.append(text)
 
     def handle_starttag(self, tag: str, attrs) -> None:
         if tag in self._SKIP_TAGS:
             self._skip_depth += 1
+        if tag not in self._INLINE_TAGS:
+            self._end_line()
 
     def handle_endtag(self, tag: str) -> None:
         if tag in self._SKIP_TAGS and self._skip_depth > 0:
             self._skip_depth -= 1
+        if tag not in self._INLINE_TAGS:
+            self._end_line()
 
     def handle_data(self, data: str) -> None:
         if self._skip_depth == 0:
-            text = data.strip()
-            if text:
-                self.lines.append(text)
+            self._parts.append(data)
+
+    def close(self) -> None:
+        super().close()
+        self._end_line()
 
 
 def _html_to_lines(html: str) -> list[str]:
     parser = _VisibleTextExtractor()
     parser.feed(html)
+    parser.close()
     return parser.lines
 
 
+_QUOTE_RE = re.compile(r"“[^”]*(?:”|$)")
+_SENTENCE_END_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9])")
+
+
+def report_cues(lines: list[str]) -> list[Cue]:
+    """Sentences of a report's prose, each with its match minute. Reports tell the match in
+    order, so a sentence with no exact minute belongs to the last one given. Quotes from
+    coaches and the "Match Stats" block are left out: they are not match action."""
+    cues = []
+    minute = None
+    for line in lines:
+        if line.strip().lower().rstrip(":") == "match stats":
+            break
+        for sentence in _SENTENCE_END_RE.split(_QUOTE_RE.sub("", line)):
+            parsed = extract_minute(sentence)
+            if parsed and parsed.confidence == "exact":
+                minute = parsed.minute
+            if sentence.strip():
+                cues.append(Cue(text=sentence.strip(), minute=minute))
+    return cues
+
+
 class HttpMatchReportFetcher(MatchReportFetcher):
-    """
-    Fetches a published match-report web page and extracts its visible text.
+    """Fetches a published match report and extracts its visible text."""
 
-    UNVERIFIED END TO END — disclosed, not silently assumed: this sandbox's
-    network egress blocks arbitrary external sites. Confirmed directly
-    before writing this class, not assumed: both a raw curl and a WebFetch
-    attempt against mens.nplnsw.com.au (the real NPL NSW official site,
-    found via web search) returned a blocked response here — the same
-    restriction already documented in app/transcript.py for YouTube. The
-    HTTP-fetch logic and the HTML-to-text extraction are each independently
-    real and tested (tests/test_match_report.py drives this class through a
-    real httpx.MockTransport with realistic canned HTML, not a mock of this
-    class itself), but the combination has never fetched a real page. The
-    first live fetch, wherever this actually runs with real network access,
-    is the real test of whether a genuine match-report page's HTML parses
-    into usable lines — a real site's markup could easily need adjustments
-    this sandbox has no way to discover.
-    """
-
-    def __init__(self, client: httpx.Client | None = None, timeout: float = 10.0) -> None:
-        self._client = client or httpx.Client(timeout=timeout, follow_redirects=True)
+    def __init__(self, client: httpx.Client | None = None, timeout: float = 15.0) -> None:
+        # Redirects are not followed: app/main.py only allows known league sites, and a
+        # redirect could lead somewhere else.
+        self._client = client or httpx.Client(
+            timeout=timeout, follow_redirects=False, headers={"User-Agent": "npl-intelligence-engine/0.2"}
+        )
 
     def fetch(self, url: str) -> list[str]:
         try:
@@ -98,10 +112,27 @@ class HttpMatchReportFetcher(MatchReportFetcher):
         except httpx.HTTPError as e:
             raise MatchReportFetchError(f"Could not reach {url}: {e}") from e
 
-        if response.status_code >= 400:
+        if response.status_code >= 300:
             raise MatchReportFetchError(f"{url} returned HTTP {response.status_code}")
 
         return _html_to_lines(response.text)
+
+
+class LeagueReportFetcher(HttpMatchReportFetcher):
+    """The fetcher the API uses. It only opens league sites, so a web page cannot use this
+    server to reach other addresses. NPL_REPORT_HOSTS adds more, separated by commas."""
+
+    HOSTS = ("nplnsw.com.au", "footballnsw.com.au")
+
+    def fetch(self, url: str) -> list[str]:
+        host = (urlsplit(url).hostname or "").lower()
+        extra = [h.strip().lower() for h in os.environ.get("NPL_REPORT_HOSTS", "").split(",") if h.strip()]
+        if not any(host == h or host.endswith(f".{h}") for h in (*self.HOSTS, *extra)):
+            raise MatchReportFetchError(
+                f"Reports can only be read from {' and '.join(self.HOSTS)}. To allow {host or 'this site'}, "
+                "add it to the NPL_REPORT_HOSTS environment variable."
+            )
+        return super().fetch(url)
 
 
 class SampleMatchReportFetcher(MatchReportFetcher):
