@@ -30,11 +30,11 @@ Then open http://localhost:8000. Matches are kept in memory and forgotten when i
 | Source | What it needs |
 |---|---|
 | **Paste transcript** | Nothing. On YouTube, choose *Show transcript*, copy it, and paste it with the video link. `.srt` and `.vtt` text also works. |
-| **Video** | A public video with a transcript on YouTube. It is fetched once and kept in `transcripts/`. For a video without one, set `GEMINI_API_KEY` ([get one](https://aistudio.google.com/apikey)) and Gemini listens to it; `GEMINI_MODEL` changes the model (default `gemini-3.8-flash`). |
+| **Video** | Best with a Gemini key ([get one](https://aistudio.google.com/apikey)): on Windows run `setx GEMINI_API_KEY "your key"`, then start `run.bat` again. Gemini listens to the video, which must be public. `GEMINI_MODEL` changes the model (default `gemini-3.8-flash`). Without a key it asks YouTube for the transcript, which YouTube refused on the one real try (2 January 2027). Transcripts are kept in `transcripts/`, so a video is read once. |
 | **Match report** | A link on nplnsw.com.au or footballnsw.com.au. `NPL_REPORT_HOSTS` allows more sites. |
 | **Live** | Chrome 133 or newer on a computer, to listen to a tab. The microphone or typed lines also work. Chrome sends the sound to Google to turn it into text. |
 
-Fetching the transcript uses `youtube-transcript-api`, which is not an official YouTube service, and YouTube's
+Without a key, fetching the transcript uses `youtube-transcript-api`, which is not an official YouTube service, and YouTube's
 terms restrict automated access. If YouTube refuses, the page says so and does not try again another way.
 
 If no commentary can be read, the page gives an error. It never shows made-up moments. Set `NPL_SAMPLE_MODE=1` to get
@@ -62,7 +62,7 @@ What has been checked:
 - The SofaScore reading rules were tried on the owner's 515 matches. In 458 of the 471 with incidents and a
   score, the goals listed matched the score. Most of the others looked like penalty shoot-outs or incomplete records,
   and the page says when goals are missing from a record.
-- Fetching a transcript from YouTube, Gemini's timed, 20-minute-window reading and Chrome's speech recognition have only been tested with
+- Gemini's timed, 20-minute-window reading and Chrome's speech recognition have only been tested with
   stand-ins, not the real services.
 
 The detection is a set of hand-written rules, so unusual phrasing will be missed. Moments the rules are not

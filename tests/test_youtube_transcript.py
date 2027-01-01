@@ -27,17 +27,22 @@ def test_lines_keep_their_times_and_are_fetched_once(tmp_path):
     assert api.calls == 1
 
 
-def test_a_block_stops_there_even_with_gemini_available(tmp_path):
+def test_a_block_stops_after_one_request(tmp_path, monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     api = Api(IpBlocked("abcdefghijk"))
-    gemini = SimpleNamespace(fetch=lambda url: pytest.fail("must not go round a block"))
     with pytest.raises(TranscriptFetchError, match="Paste transcript"):
-        VideoTranscriptFetcher(YouTubeTranscriptFetcher(api, tmp_path), gemini).fetch(URL)
+        VideoTranscriptFetcher(YouTubeTranscriptFetcher(api, tmp_path)).fetch(URL)
     assert api.calls == 1 and not list(tmp_path.iterdir())
 
 
-def test_gemini_is_used_when_there_is_no_transcript(tmp_path, monkeypatch):
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-    youtube = YouTubeTranscriptFetcher(Api(TranscriptsDisabled("abcdefghijk")), tmp_path)
-    assert VideoTranscriptFetcher(youtube, SimpleNamespace(fetch=lambda url: ["[00:01] hi"])).fetch(URL) == ["[00:01] hi"]
+def test_no_transcript_says_how_to_go_on(tmp_path):
     with pytest.raises(NoTranscript, match="GEMINI_API_KEY"):
-        VideoTranscriptFetcher(youtube).fetch(URL)
+        YouTubeTranscriptFetcher(Api(TranscriptsDisabled("abcdefghijk")), tmp_path).fetch(URL)
+
+
+def test_with_a_key_gemini_is_asked_once_and_youtube_never(tmp_path):
+    api, asked = Api([]), []
+    gemini = SimpleNamespace(fetch=lambda url: asked.append(url) or ["[00:01] hi"])
+    fetcher = VideoTranscriptFetcher(YouTubeTranscriptFetcher(api, tmp_path), gemini)
+    assert fetcher.fetch(URL) == fetcher.fetch(URL) == ["[00:01] hi"]
+    assert len(asked) == 1 and api.calls == 0
