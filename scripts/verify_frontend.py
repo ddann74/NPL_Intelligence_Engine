@@ -1,4 +1,6 @@
-"""Runs MANUAL_TESTS.md steps 1-6 against a real headless browser.
+"""OUT OF DATE: written for the first version of the page. Use scripts/verify_frontend.js.
+
+Runs MANUAL_TESTS.md steps 1-6 against a real headless browser.
 
 Requires `pip install playwright` and a running server (`uvicorn app.main:app
 --port 8000`). Set CHROMIUM_EXECUTABLE_PATH to a chromium binary if Playwright's

@@ -298,7 +298,8 @@ def _build_summary(moments: list[dict]) -> str:
     goals = counts.get("goal", 0) + counts.get("own_goal", 0)
     cards = counts.get("yellow_card", 0) + counts.get("red_card", 0)
     subs = counts.get("substitution", 0)
-    return f"{goals} goals | {cards} cards | {subs} substitutions | {len(moments)} total moments"
+    tally = [(goals, "goal"), (cards, "card"), (subs, "substitution"), (len(moments), "total moment")]
+    return " | ".join(f"{n} {word}{'' if n == 1 else 's'}" for n, word in tally)
 
 
 def _store(match: Match) -> AnalyzeMatchResponse:

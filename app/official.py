@@ -16,9 +16,9 @@ from app.commentary import format_time
 from app.entities import Roster, same_team
 from app.patterns import Moment
 
-# Average gap between kick-off and the second-half restart in the nine matches of the
-# user's data that have both times read from the video is about 3,800 seconds.
-TYPICAL_RESTART_GAP = 3800
+# Middle value of the gap between kick-off and the second-half restart in the 20 matches of
+# the user's data that have both times read from the video (range 3,553 to 4,009 seconds).
+TYPICAL_RESTART_GAP = 3750
 
 
 @dataclass
@@ -47,6 +47,13 @@ class MatchRecord:
     kickoff_s: float | None = None
     second_half_s: float | None = None
     kickoff_estimated: bool = False
+
+    @property
+    def missing_goals(self) -> int:
+        """Goals in the score that the record does not list. Some records are incomplete."""
+        numbers = re.fullmatch(r"\s*(\d+)\s*[-–]\s*(\d+)\s*", self.score)
+        listed = sum(i.event_type in ("goal", "own_goal") for i in self.incidents)
+        return max(0, int(numbers[1]) + int(numbers[2]) - listed) if numbers else 0
 
     def roster(self) -> Roster:
         return Roster(teams=[self.home, self.away], players=dict(self.players))
@@ -214,6 +221,7 @@ def parse_report_stats(lines: list[str]) -> MatchRecord | None:
             kind = "own_goal" if _OWN_GOAL.search(raw) else "goal"
             record.incidents.append(Incident(kind, minute, added, team, name or None))
 
+    text = text[text.find("\n", scores[1].end()):] if "\n" in text[scores[1].end():] else ""
     sections = list(_SECTION.finditer(text))
     current = None
     for m, following in zip(sections, [*sections[1:], None]):
@@ -275,7 +283,7 @@ def compare(moments: list[Moment], teams: list[str | None], record: MatchRecord)
         for kind in ("goal", "yellow_card", "red_card", "substitution")
     }
     base = {"source": record.source, "home": record.home, "away": record.away, "score": record.score,
-            "date": record.date, "counts": counts, "kickoff_estimated": record.kickoff_estimated}
+            "date": record.date, "counts": counts, "kickoff_estimated": record.kickoff_estimated, "missing_goals": record.missing_goals}
     if not by_time and not by_minute:
         return {**base, "lined_up": False, "confirmed": [], "missed": [], "not_in_record": []}
 

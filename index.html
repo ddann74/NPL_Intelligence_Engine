@@ -56,7 +56,7 @@
   }
 
   main {
-    max-width: 760px;
+    max-width: 860px;
     margin: 0 auto;
     padding: 24px 16px 60px;
   }
@@ -85,8 +85,10 @@
     flex-wrap: wrap;
   }
 
-  input[type="text"] {
+  input[type="text"], textarea, select {
     flex: 1 1 220px;
+    min-width: 0;
+    max-width: 100%;
     background: rgba(0,0,0,0.25);
     border: 1px solid var(--pitch-line);
     border-radius: 6px;
@@ -96,12 +98,16 @@
     font-family: 'Inter', sans-serif;
   }
 
-  input[type="text"]:focus, button:focus {
+  textarea { width: 100%; min-height: 150px; resize: vertical; }
+  select option { background: var(--pitch); color: var(--chalk); }
+  input[type="text"].short { flex: 0 1 110px; }
+
+  :is(input, textarea, select, button, summary, a):focus-visible {
     outline: 2px solid var(--goal-gold);
     outline-offset: 1px;
   }
 
-  input[type="text"]::placeholder { color: #6c7d75; }
+  ::placeholder { color: #8b9b93; }
 
   button {
     border: none;
@@ -124,6 +130,7 @@
   .btn-ghost { background: transparent; color: var(--chalk-dim); border: 1px solid transparent; }
   .btn-ghost:hover { color: var(--chalk); }
 
+  [hidden] { display: none !important; }
   #status-banner {
     display: none;
     font-family: 'Space Mono', monospace;
@@ -180,6 +187,7 @@
   li.moment[data-type="red_card"] { border-left-color: var(--card-red); }
   li.moment[data-type="substitution"] { border-left-color: var(--sub-blue); }
   li.moment[data-type="penalty"] { border-left-color: var(--penalty-violet); }
+  li.moment[data-type="disallowed_goal"] { border-left-color: var(--chalk-dim); }
 
   .clock {
     font-family: 'Space Mono', monospace;
@@ -222,9 +230,56 @@
     border-radius: 10px;
   }
 
+
+  .tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tabs button { background: transparent; color: var(--chalk-dim); border: 1px solid transparent; }
+  .tabs button[aria-selected="true"] { color: var(--chalk); border-color: var(--goal-gold); }
+  .hint { font-size: 13px; line-height: 1.5; color: var(--chalk-dim); margin: 10px 0 0; }
+  details > summary { cursor: pointer; font-size: 14px; padding: 4px 0; }
+  details[open] > summary { margin-bottom: 12px; }
+  .field { flex: 1 1 220px; min-width: 0; }
+  .field input, .field select { width: 100%; }
+  .stack > * + * { margin-top: 12px; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 7px 11px;
+    border: 1px solid var(--pitch-line); border-radius: 999px; cursor: pointer;
+    font: 500 13px 'Inter', sans-serif; letter-spacing: 0; text-transform: none; color: var(--chalk);
+  }
+  .chip input, .check input { accent-color: var(--goal-gold); margin: 0; }
+  .chip:has(input:not(:checked)) { color: var(--chalk-dim); border-style: dashed; }
+  .check { display: inline-flex; align-items: center; gap: 8px; margin: 0; font: 14px 'Inter', sans-serif; letter-spacing: 0; text-transform: none; }
+
+  #player { position: sticky; top: 0; z-index: 2; background: var(--pitch); padding: 8px 0; }
+  #player iframe { display: block; width: 100%; aspect-ratio: 16 / 9; max-height: 52vh; border: 0; border-radius: 8px; }
+  .watch { background: transparent; color: var(--goal-gold); border: 1px solid var(--pitch-line); padding: 7px 12px; flex-shrink: 0; }
+  .tag { display: inline-block; margin-left: 8px; color: var(--goal-gold); }
+
+  .chart { overflow-x: auto; }
+  .bars { display: flex; align-items: flex-end; gap: 2px; height: 120px; min-width: 100%; border-bottom: 1px solid var(--pitch-line); }
+  .bars button { flex: 1 0 3px; height: 100%; padding: 0; border-radius: 0; background: transparent; display: flex; align-items: flex-end; }
+  .bars button i { display: block; width: 100%; background: var(--goal-gold); border-radius: 4px 4px 0 0; }
+  .bars button:is(:hover, :focus-visible) i { background: var(--chalk); }
+  .axis { display: flex; justify-content: space-between; font: 12px 'Space Mono', monospace; color: var(--chalk-dim); margin-top: 6px; }
+  #chart-note { min-height: 42px; font-size: 13px; line-height: 1.5; margin: 8px 0 16px; overflow-wrap: anywhere; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font: 11px 'Space Mono', monospace; text-transform: uppercase; color: var(--chalk-dim); }
+  th, td { padding: 8px 10px 8px 0; border-bottom: 1px solid var(--pitch-line); vertical-align: top; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .link { background: none; border: 0; padding: 0; color: var(--chalk); text-decoration: underline; text-transform: none; letter-spacing: 0; font: inherit; text-align: left; }
+  h3 { font: 600 14px 'Inter', sans-serif; margin: 20px 0 8px; }
+  ul.plain { list-style: none; padding: 0; margin: 0; }
+  ul.plain li { display: flex; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--pitch-line); font-size: 14px; }
+  ul.plain li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  #live-heard { font-size: 14px; line-height: 1.5; min-height: 21px; color: var(--chalk-dim); overflow-wrap: anywhere; }
+
   @media (max-width: 420px) {
     .row { flex-direction: column; }
-    button { width: 100%; }
+    .row > button { width: 100%; }
+    .row > input[type="text"], .row > select, .row > .field, .row > input[type="text"].short { flex: none; width: 100%; }
+    li.moment { flex-wrap: wrap; }
   }
 </style>
 </head>
@@ -238,42 +293,180 @@
 <main>
 
   <section class="panel">
-    <label for="url-input">Match broadcast URL</label>
-    <div class="row">
-      <input type="text" id="url-input" placeholder="https://www.youtube.com/watch?v=..." />
-      <button class="btn-primary" id="detect-btn">Detect Key Moments</button>
+    <div class="tabs" role="tablist" aria-label="Where the commentary comes from">
+      <button role="tab" data-tab="video" aria-selected="true">Video</button>
+      <button role="tab" data-tab="paste" aria-selected="false">Paste transcript</button>
+      <button role="tab" data-tab="report" aria-selected="false">Match report</button>
+      <button role="tab" data-tab="live" aria-selected="false">Live</button>
     </div>
+
+    <div data-panel="video">
+      <label for="url-input">YouTube match link</label>
+      <div class="row">
+        <input type="text" id="url-input" placeholder="https://www.youtube.com/watch?v=..." />
+        <button class="btn-primary" id="detect-btn">Detect key moments</button>
+      </div>
+      <p class="hint" id="gemini-hint" hidden>Reading a video directly needs a Gemini API key. Without one, open the video on YouTube, choose Show transcript, and use Paste transcript instead.</p>
+    </div>
+
+    <div data-panel="paste" class="stack" hidden>
+      <div>
+        <label for="paste-text">Transcript, .srt or .vtt text</label>
+        <textarea id="paste-text" placeholder="12:31&#10;Krslovic shoots from distance&#10;12:35&#10;what a save"></textarea>
+      </div>
+      <div class="row">
+        <input type="text" id="paste-url" aria-label="YouTube link for this transcript" placeholder="YouTube link, so moments can be watched" />
+        <button class="btn-primary" id="paste-btn">Detect key moments</button>
+      </div>
+    </div>
+
+    <div data-panel="report" hidden>
+      <label for="report-url">NPL NSW match report link</label>
+      <div class="row">
+        <input type="text" id="report-url" placeholder="https://mens.nplnsw.com.au/2026/09/13/..." />
+        <button class="btn-primary" id="report-btn">Read report</button>
+      </div>
+    </div>
+
+    <div data-panel="live" class="stack" hidden>
+      <div class="row">
+        <div class="field">
+          <label for="live-url">YouTube live link (optional)</label>
+          <input type="text" id="live-url" placeholder="https://www.youtube.com/live/..." />
+        </div>
+        <div class="field">
+          <label for="live-at">Video position now</label>
+          <input type="text" id="live-at" value="0:00" />
+        </div>
+      </div>
+      <div class="row">
+        <button class="btn-primary" id="live-tab-btn">Listen to a tab</button>
+        <button class="btn-secondary" id="live-mic-btn">Use microphone</button>
+        <button class="btn-secondary" id="live-stop-btn" hidden>Stop listening</button>
+      </div>
+      <div class="row">
+        <input type="text" id="live-line" aria-label="Type a commentary line" placeholder="Or type what you hear" />
+        <button class="btn-secondary" id="live-line-btn">Add line</button>
+      </div>
+      <p id="live-heard" aria-live="off"></p>
+      <p class="hint">Listening works in Chrome on a computer. Chrome sends the sound to Google to turn it into text. For a tab, pick the one playing the match and tick Share tab audio.</p>
+    </div>
+
+    <details id="setup" style="margin-top: 16px;">
+      <summary>Teams and players</summary>
+      <div class="stack">
+        <div class="field" id="sofa-field" hidden>
+          <label for="sofa-select">SofaScore match</label>
+          <select id="sofa-select"><option value="">Find it from the video</option></select>
+        </div>
+        <div class="row">
+          <div class="field"><label for="team-a">Home team</label><input type="text" id="team-a" list="clubs" /></div>
+          <div class="field"><label for="team-b">Away team</label><input type="text" id="team-b" list="clubs" /></div>
+        </div>
+        <div class="field">
+          <label for="setup-report">Or its match report link</label>
+          <input type="text" id="setup-report" placeholder="https://mens.nplnsw.com.au/..." />
+        </div>
+        <p class="hint">A SofaScore match or match report also gives the player names, which the player filter needs.</p>
+        <datalist id="clubs"></datalist>
+      </div>
+    </details>
   </section>
 
   <section class="panel">
     <label for="search-input">Search stored moments</label>
     <div class="row">
       <input type="text" id="search-input" placeholder="goal, red card, substitution..." />
-      <button class="btn-secondary" id="search-btn">Search Moments</button>
+      <button class="btn-secondary" id="search-btn">Search moments</button>
     </div>
   </section>
 
   <div class="row" style="margin-bottom: 8px;">
-    <button class="btn-ghost" id="sample-btn">Load Sample</button>
+    <button class="btn-ghost" id="sample-btn">Load sample</button>
     <button class="btn-ghost" id="clear-btn">Clear</button>
   </div>
 
-  <div id="status-banner"></div>
+  <div id="status-banner" role="status"></div>
+
+  <div id="player" hidden>
+    <iframe title="Match video" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    <p class="hint"><a id="player-link" target="_blank" rel="noopener" style="color: inherit;">Open this moment on YouTube</a></p>
+  </div>
 
   <div class="results-header">
-    <h2>Key Moments</h2>
+    <h2>Key moments</h2>
     <span class="summary-line" id="summary-line"></span>
   </div>
+
+  <section class="panel" id="filters" hidden>
+    <div class="chips" id="type-chips" role="group" aria-label="Kinds of moment"></div>
+    <div class="row">
+      <button class="btn-ghost" id="types-all">All</button>
+      <button class="btn-ghost" id="types-main">Goals, cards and subs</button>
+      <button class="btn-ghost" id="types-chances">Chances</button>
+    </div>
+    <div class="row" style="margin-top: 12px;">
+      <div class="field"><label for="team-filter">Team</label><select id="team-filter"></select></div>
+      <div class="field"><label for="player-filter">Player</label><select id="player-filter"></select></div>
+      <div class="field"><label for="lead-in">Start the video early by</label>
+        <select id="lead-in"><option value="0">0 seconds</option><option value="5">5 seconds</option><option value="10" selected>10 seconds</option><option value="20">20 seconds</option></select>
+      </div>
+    </div>
+    <div class="row" style="margin-top: 14px;">
+      <label class="check"><input type="checkbox" id="hide-unsure" /> Hide unsure moments</label>
+      <label class="check"><input type="checkbox" id="all-mentions" disabled /> Show every line naming this player or team</label>
+    </div>
+  </section>
 
   <ul id="moment-list"></ul>
   <div class="empty-state" id="empty-state">
     No moments yet. Analyze a match or load the sample to see results here.
   </div>
 
+  <section class="panel" id="analysis" hidden style="margin-top: 26px;">
+    <div class="results-header" style="margin-top: 0;"><h2>What the commentators talked about</h2></div>
+    <div id="excitement">
+      <h3 style="margin-top: 0;">Excitement, minute by minute</h3>
+      <div class="chart"><div class="bars" id="bars"></div></div>
+      <div class="axis"><span id="axis-start"></span><span id="axis-end"></span></div>
+      <p id="chart-note"></p>
+      <h3>Loudest minutes</h3>
+      <ul class="plain" id="peaks"></ul>
+    </div>
+    <h3>Most talked about</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Name</th><th class="num">Mentions</th><th class="num">Praise</th><th class="num">Criticism</th></tr></thead>
+      <tbody id="talk-rows"></tbody>
+    </table></div>
+    <p class="hint" id="talk-empty" hidden></p>
+    <p class="hint">Praise and criticism are counted from word lists, so sarcasm can be misread. Choose a name to see the lines.</p>
+  </section>
+
+  <section class="panel" id="check" hidden>
+    <div class="results-header" style="margin-top: 0;"><h2>Check against the official record</h2></div>
+    <div class="row">
+      <div class="field"><label for="kickoff">Kick-off in the video</label><input type="text" id="kickoff" placeholder="from SofaScore, or 19:52" /></div>
+      <div class="field"><label for="restart">Second half in the video</label><input type="text" id="restart" placeholder="from SofaScore, or 1:21:51" /></div>
+    </div>
+    <div class="row" style="margin-top: 12px;">
+      <button class="btn-secondary" id="check-btn">Check goals, cards and subs</button>
+    </div>
+    <div id="check-result"></div>
+  </section>
+
 </main>
 
 <script>
-  const API_BASE = 'http://localhost:8000';
+  // Served by the API itself, or opened straight from disk.
+  const API_BASE = location.protocol.startsWith('http') ? '' : 'http://localhost:8000';
+  const START_HELP = 'The engine is not running. Start it with run.bat, or: uvicorn app.main:app --port 8000';
+  const LABELS = {
+    goal: 'Goal', own_goal: 'Own goal', disallowed_goal: 'Disallowed goal', penalty: 'Penalty',
+    yellow_card: 'Yellow card', red_card: 'Red card', substitution: 'Substitution', shot: 'Shot', save: 'Save',
+    near_miss: 'Near miss', corner: 'Corner', free_kick: 'Free kick', offside: 'Offside', injury: 'Injury',
+  };
+  const MAIN = ['goal', 'own_goal', 'disallowed_goal', 'penalty', 'yellow_card', 'red_card', 'substitution'];
+  const CHANCES = ['goal', 'penalty', 'shot', 'save', 'near_miss'];
 
   const el = (id) => document.getElementById(id);
   const listEl = el('moment-list');
@@ -281,110 +474,477 @@
   const summaryEl = el('summary-line');
   const bannerEl = el('status-banner');
 
+  let match = null;      // the match on screen, as the API returned it
+  let live = null;       // { id, startedAt, offset, recogniser, stream, listening }
+  let refreshNo = 0;     // ignores answers that arrive after a newer request
+
+  // Text from videos and web pages is only ever set as text, never as HTML.
+  function node(tag, props = {}, ...children) {
+    const n = Object.assign(document.createElement(tag), props);
+    n.append(...children.filter((c) => c !== null && c !== undefined));
+    return n;
+  }
+
   function showBanner(message, type) {
     bannerEl.textContent = message;
     bannerEl.className = 'show ' + type;
   }
-  function hideBanner() {
-    bannerEl.className = '';
-  }
+  function hideBanner() { bannerEl.className = ''; }
 
-  function renderMoments(moments, summary) {
-    listEl.innerHTML = '';
-    if (!moments || moments.length === 0) {
-      emptyEl.style.display = 'block';
-      summaryEl.textContent = '';
-      return;
-    }
-    emptyEl.style.display = 'none';
-    summaryEl.textContent = summary || '';
-    for (const m of moments) {
-      const li = document.createElement('li');
-      li.className = 'moment';
-      li.dataset.type = m.event_type;
-      li.innerHTML = `
-        <div class="clock">${m.timestamp ?? '--:--'}</div>
-        <div class="moment-body">
-          <div class="moment-type">${(m.event_type || '').replace('_', ' ')}</div>
-          <div class="moment-desc">${escapeHtml(m.description || '')}</div>
-          ${m.player || m.team ? `<div class="moment-meta">${escapeHtml(m.player || '')}${m.player && m.team ? ' · ' : ''}${escapeHtml(m.team || '')}</div>` : ''}
-        </div>
-      `;
-      listEl.appendChild(li);
-    }
-  }
-
-  function escapeHtml(str) {
-    const div = document.createElement('div');
-    div.textContent = str;
-    return div.innerHTML;
-  }
-
-  async function detectMoments() {
-    const url = el('url-input').value.trim();
-    if (!url) {
-      showBanner('Enter a YouTube match URL first.', 'error');
-      return;
-    }
-    hideBanner();
+  async function api(path, body) {
+    let resp;
     try {
-      const resp = await fetch(`${API_BASE}/analyze_match?url=${encodeURIComponent(url)}`, {
-        method: 'POST'
+      resp = await fetch(API_BASE + path, body === undefined ? {} : {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
       });
-      if (!resp.ok) {
-        const body = await resp.json().catch(() => ({}));
-        showBanner(body.detail || `Request failed (${resp.status})`, 'error');
-        return;
-      }
-      const data = await resp.json();
-      renderMoments(data.key_moments, data.summary);
     } catch (err) {
-      showBanner('Failed to reach the proxy server. Start it with: python mcp_proxy_fixed.py', 'error');
+      throw new Error(START_HELP);
+    }
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      const detail = Array.isArray(data.detail) ? data.detail.map((d) => d.msg).join('. ') : data.detail;
+      throw new Error(detail || `Request failed (${resp.status})`);
+    }
+    return data;
+  }
+
+  // Runs a button's work with the button disabled, and shows any failure.
+  async function run(button, waiting, work) {
+    hideBanner();
+    if (waiting) showBanner(waiting, 'info');
+    button.disabled = true;
+    try {
+      await work();
+      if (waiting && bannerEl.textContent === waiting) hideBanner();
+    } catch (err) {
+      showBanner(err.message, 'error');
+    } finally {
+      button.disabled = false;
     }
   }
 
-  async function searchMoments() {
-    const q = el('search-input').value.trim();
-    if (!q) {
-      showBanner('Enter a search term first.', 'error');
+  function toSeconds(text) {
+    const t = text.trim();
+    if (!t) return null;
+    if (!/^\d+(:[0-5]?\d){0,2}$/.test(t)) throw new Error(`"${t}" is not a time. Use minutes and seconds, such as 19:52.`);
+    return t.split(':').reduce((total, part) => total * 60 + Number(part), 0);
+  }
+
+  // ------------------------------------------------------------ moments
+
+  function watch(videoId, seconds) {
+    const at = Math.max(0, seconds - Number(el('lead-in').value));
+    el('player').hidden = false;
+    el('player').querySelector('iframe').src =
+      `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?start=${at}&autoplay=1&rel=0`;
+    el('player-link').href = `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}&t=${at}s`;
+  }
+
+  function watchButton(videoId, seconds) {
+    if (!videoId || seconds === null || seconds === undefined) return null;
+    const button = node('button', { className: 'watch', textContent: 'Watch' });
+    button.addEventListener('click', () => watch(videoId, seconds));
+    return button;
+  }
+
+  function clock(m) {
+    if (m.timestamp) return m.timestamp;
+    return m.minute !== null && m.minute !== undefined ? `${Math.round(m.minute)}'` : '--:--';
+  }
+
+  function renderMoments(moments, summary, emptyText) {
+    listEl.replaceChildren();
+    summaryEl.textContent = summary || '';
+    emptyEl.style.display = moments.length ? 'none' : 'block';
+    emptyEl.textContent = emptyText || 'No moments yet. Analyze a match or load the sample to see results here.';
+    for (const m of moments) {
+      const who = [...(m.players || []), m.team].filter(Boolean).join(' · ');
+      const type = node('div', { className: 'moment-type', textContent: LABELS[m.event_type] || 'Mention' });
+      if (m.unsure) type.append(node('span', { className: 'tag', textContent: 'unsure' }));
+      const li = node('li', { className: 'moment' },
+        node('div', { className: 'clock', textContent: clock(m) }),
+        node('div', { className: 'moment-body' }, type,
+          node('div', { className: 'moment-desc', textContent: m.description }),
+          who ? node('div', { className: 'moment-meta', textContent: who }) : null),
+        watchButton(m.video_id || (match && match.video_id), m.video_seconds));
+      li.dataset.type = m.event_type || 'mention';
+      listEl.append(li);
+    }
+  }
+
+  function chosenTypes() {
+    return [...document.querySelectorAll('#type-chips input:checked')].map((i) => i.value);
+  }
+
+  async function refresh() {
+    if (!match) return;
+    const mine = ++refreshNo;
+    const team = el('team-filter').value;
+    const player = el('player-filter').value;
+    el('all-mentions').disabled = !(team || player);
+    const who = new URLSearchParams();
+    if (team) who.set('team', team);
+    if (player) who.set('player', player);
+
+    if (el('all-mentions').checked && (team || player)) {
+      const data = await api(`/matches/${match.match_id}/mentions?${who}`);
+      if (mine !== refreshNo) return;
+      renderMoments(data.lines.map((l) => ({ ...l, description: l.text })), `${data.count} lines`, 'Nobody by that name in the commentary.');
       return;
     }
-    hideBanner();
-    try {
-      const resp = await fetch(`${API_BASE}/search_key_moments?q=${encodeURIComponent(q)}`);
-      if (!resp.ok) {
-        showBanner(`Search failed (${resp.status})`, 'error');
-        return;
-      }
-      const data = await resp.json();
-      renderMoments(data.results, `${data.count} result(s) for "${data.query}"`);
-    } catch (err) {
-      showBanner('Failed to reach the proxy server. Start it with: python mcp_proxy_fixed.py', 'error');
+    const types = chosenTypes();
+    if (!types.length) {
+      renderMoments([], '', 'Every kind of moment is switched off.');
+      return;
     }
+    types.forEach((t) => who.append('types', t));
+    if (el('hide-unsure').checked) who.set('unsure', 'false');
+    const data = await api(`/matches/${match.match_id}/moments?${who}`);
+    if (mine !== refreshNo) return;
+    renderMoments(data.key_moments, data.summary, match.lines ? 'No moments match these filters.' : 'Waiting for the first commentary line.');
+  }
+  const refreshSafely = () => refresh().catch((err) => showBanner(err.message, 'error'));
+
+  function fillSelect(select, names, all) {
+    const before = select.value;
+    select.replaceChildren(node('option', { value: '', textContent: all }),
+      ...names.map((n) => node('option', { value: n, textContent: n })));
+    if (names.includes(before)) select.value = before;
+  }
+
+  async function showMatch(data) {
+    const isNew = !match || match.match_id !== data.match_id;
+    match = data;
+    if (isNew) {
+      el('filters').hidden = false;
+      el('player').hidden = true;
+      el('player').querySelector('iframe').removeAttribute('src');
+      el('check-result').replaceChildren();
+      el('kickoff').value = el('restart').value = '';
+      el('all-mentions').checked = false;
+      el('team-filter').value = el('player-filter').value = '';
+      fillSelect(el('team-filter'), data.teams, 'Both teams');
+      fillSelect(el('player-filter'), data.players, data.players.length ? 'All players' : 'No player names yet');
+      el('team-filter').disabled = !data.teams.length;
+      el('player-filter').disabled = !data.players.length;
+      el('check').hidden = data.source === 'report';
+      if (data.source === 'sample') showBanner('These are made-up sample lines, not this video.', 'info');
+      else if (data.lines && data.untimed_lines === data.lines && data.source !== 'report') {
+        showBanner('This text has no times, so moments cannot be opened in the video.', 'info');
+      }
+    }
+    await refresh();
+    await showAnalysis();
+  }
+
+  // ------------------------------------------------------------ analysis
+
+  async function showAnalysis() {
+    if (!match || !match.lines) { el('analysis').hidden = true; return; }
+    const id = match.match_id;
+    const data = await api(`/matches/${id}/analysis`);
+    if (!match || match.match_id !== id) return;
+    el('analysis').hidden = false;
+    const bars = data.excitement;
+    el('excitement').hidden = !bars.some((b) => b.level);
+    const describe = (b) => { el('chart-note').textContent = `${b.timestamp}: ${b.level} out of 100. ${b.line}`; };
+    el('bars').replaceChildren(...bars.map((b) => {
+      const bar = node('button', { ariaLabel: `${b.timestamp}, excitement ${b.level} out of 100` }, node('i'));
+      bar.firstChild.style.height = `${b.level}%`;
+      bar.addEventListener('mouseenter', () => describe(b));
+      bar.addEventListener('focus', () => describe(b));
+      bar.addEventListener('click', () => { describe(b); if (match.video_id) watch(match.video_id, b.start); });
+      return bar;
+    }));
+    el('chart-note').textContent = 'Point at a bar to see its loudest line.';
+    el('axis-start').textContent = bars.length ? bars[0].timestamp : '';
+    el('axis-end').textContent = bars.length ? bars[bars.length - 1].timestamp : '';
+    el('peaks').replaceChildren(...data.peaks.map((p) => node('li', {},
+      node('div', { className: 'clock', textContent: p.timestamp }),
+      node('span', { textContent: p.line }), watchButton(match.video_id, p.start))));
+
+    const rows = [...data.teams, ...data.players];
+    el('talk-rows').replaceChildren(...rows.flatMap((r) => {
+      const name = node('button', { className: 'link', textContent: r.name });
+      const lines = node('tr', { hidden: true }, node('td', { colSpan: 4 },
+        ...(r.lines.length ? r.lines.map((l) => node('div', { className: 'moment-desc', textContent: `${l.timestamp || ''} ${l.text}` }))
+          : [node('div', { className: 'moment-desc', textContent: 'No praise or criticism found.' })])));
+      name.setAttribute('aria-expanded', 'false');
+      name.addEventListener('click', () => {
+        lines.hidden = !lines.hidden;
+        name.setAttribute('aria-expanded', String(!lines.hidden));
+      });
+      const num = (v) => node('td', { className: 'num', textContent: v });
+      return [node('tr', {}, node('td', {}, name), num(r.mentions), num(r.praise), num(r.criticism)), lines];
+    }));
+    el('talk-empty').hidden = rows.length > 0;
+    el('talk-empty').textContent = 'No team or player names recognised. Fill in Teams and players, then run it again.';
+  }
+
+  // ------------------------------------------------------------ official check
+
+  async function checkMatch() {
+    const body = {
+      event_id: el('sofa-select').value || null,
+      report_url: el('setup-report').value.trim() || null,
+      kickoff_s: toSeconds(el('kickoff').value),
+      second_half_s: toSeconds(el('restart').value),
+    };
+    const r = await api(`/matches/${match.match_id}/check`, body);
+    const out = el('check-result');
+    out.replaceChildren(node('h3', { textContent: `${r.home} ${r.score} ${r.away} (${r.source})` }));
+    const say = (text) => out.append(node('p', { className: 'hint', textContent: text }));
+    const section = (title, items) => {
+      if (items.length) out.append(node('h3', { textContent: `${title} (${items.length})` }), node('ul', { className: 'plain' }, ...items));
+    };
+    if (r.missing_goals) say(`${r.source} lists ${r.missing_goals} fewer goals than the score, so its record is incomplete.`);
+    if (!r.lined_up) {
+      const c = r.counts;
+      say('The times could not be lined up, so only totals are compared. Fill in the kick-off and second-half times above to check each moment.');
+      section('Commentary against record', Object.keys(c).map((k) => node('li', {},
+        node('span', { textContent: LABELS[k] }), `${c[k].commentary} in commentary, ${c[k].official} on record`)));
+      return;
+    }
+    if (r.kickoff_estimated) say('The kick-off time is an estimate, so first-half matches are less certain.');
+    const official = (i, note) => node('li', {},
+      node('div', { className: 'clock', textContent: i.minute }),
+      node('span', { textContent: [LABELS[i.event_type], i.player, i.team, note].filter(Boolean).join(' · ') }),
+      watchButton(match.video_id, i.video_seconds));
+    section('Missed by the commentary filter', r.missed.map((i) => official(i)));
+    section('Not in the official record', r.not_in_record.map((n) => {
+      const m = match.key_moments[n];
+      return node('li', {}, node('div', { className: 'clock', textContent: clock(m) }),
+        node('span', { textContent: `${LABELS[m.event_type]} · ${m.description}` }), watchButton(match.video_id, m.video_seconds));
+    }));
+    section('Confirmed', r.confirmed.map((i) => official(i, i.team_differs ? 'commentary suggests the other team' : '')));
+  }
+
+  // ------------------------------------------------------------ live
+
+  function setup() {
+    return {
+      teams: [el('team-a').value.trim(), el('team-b').value.trim()].filter(Boolean),
+      event_id: el('sofa-select').value || null,
+      report_url: el('setup-report').value.trim() || null,
+    };
+  }
+
+  async function ensureLive() {
+    if (live) return;
+    const offset = toSeconds(el('live-at').value) || 0;
+    const startedAt = Date.now();
+    const data = await api('/live', { ...setup(), url: el('live-url').value.trim() || null });
+    live = { id: data.match_id, startedAt, offset, queue: Promise.resolve(), listening: false };
+    await showMatch(data);
+  }
+
+  const liveSeconds = () => live.offset + (Date.now() - live.startedAt) / 1000;
+
+  // Lines are sent one after another, so they stay in order.
+  function sendLine(text, seconds) {
+    const id = live.id;
+    live.queue = live.queue.then(async () => {
+      const data = await api(`/live/${id}/lines`, { lines: [{ text, seconds }] });
+      if (match && match.match_id === id) await showMatch(data);
+    }).catch((err) => showBanner(err.message, 'error'));
+    return live.queue;
+  }
+
+  function stopListening() {
+    if (!live) return;
+    live.listening = false;
+    if (live.recogniser) live.recogniser.abort();
+    if (live.stream) live.stream.getTracks().forEach((t) => t.stop());
+    live.recogniser = live.stream = null;
+    el('live-stop-btn').hidden = true;
+    el('live-tab-btn').disabled = el('live-mic-btn').disabled = false;
+    el('live-heard').textContent = '';
+  }
+
+  async function listen(fromTab) {
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Recognition) throw new Error('This browser cannot turn speech into text. Use Chrome on a computer, or type lines.');
+    let track = null;
+    let stream = null;
+    if (fromTab) {
+      // Older Chrome ignores the track and would silently use the microphone instead.
+      const chrome = Number((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || 0);
+      if (chrome < 133 || !navigator.mediaDevices?.getDisplayMedia) {
+        throw new Error('Listening to a tab needs Chrome 133 or newer on a computer. Use the microphone instead.');
+      }
+      try {
+        stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+      } catch (err) {
+        throw new Error('No tab was shared.');
+      }
+      track = stream.getAudioTracks()[0];
+      if (!track) {
+        stream.getTracks().forEach((t) => t.stop());
+        throw new Error('That share had no sound. Pick the tab playing the match and tick Share tab audio.');
+      }
+    }
+    try {
+      await ensureLive();
+    } catch (err) {
+      if (stream) stream.getTracks().forEach((t) => t.stop());
+      throw err;
+    }
+    const recogniser = new Recognition();
+    Object.assign(recogniser, { continuous: true, interimResults: true, lang: 'en-AU' });
+    const start = () => (track ? recogniser.start(track) : recogniser.start());
+    let spokenAt = null;
+    recogniser.onresult = (e) => {
+      for (let i = e.resultIndex; i < e.results.length; i += 1) {
+        const text = e.results[i][0].transcript.trim();
+        if (spokenAt === null) spokenAt = liveSeconds();
+        el('live-heard').textContent = text;
+        if (e.results[i].isFinal) {
+          if (text) sendLine(text, spokenAt);
+          spokenAt = null;
+        }
+      }
+    };
+    recogniser.onerror = (e) => {
+      if (['no-speech', 'aborted'].includes(e.error)) return;
+      stopListening();
+      showBanner(`Listening stopped: ${e.error.replaceAll('-', ' ')}.`, 'error');
+    };
+    // Chrome ends a session every minute or so; carry on until told to stop.
+    recogniser.onend = () => {
+      if (live && live.listening && live.recogniser === recogniser) setTimeout(() => {
+        if (live && live.listening && live.recogniser === recogniser) try { start(); } catch (err) { stopListening(); }
+      }, 250);
+    };
+    if (track) track.addEventListener('ended', stopListening);
+    Object.assign(live, { recogniser, stream, listening: true });
+    start();
+    el('live-stop-btn').hidden = false;
+    el('live-tab-btn').disabled = el('live-mic-btn').disabled = true;
+    el('live-heard').textContent = 'Listening...';
+  }
+
+  function leaveLive() {
+    stopListening();
+    live = null;
+  }
+
+  // ------------------------------------------------------------ actions
+
+  const detect = () => run(el('detect-btn'), 'Reading the commentary. A full match can take several minutes.', async () => {
+    const url = el('url-input').value.trim();
+    if (!url) throw new Error('Enter a YouTube match link first.');
+    const data = await api(`/analyze_match?url=${encodeURIComponent(url)}`, setup());
+    leaveLive();
+    hideBanner();
+    await showMatch(data);
+  });
+
+  const paste = () => run(el('paste-btn'), '', async () => {
+    const text = el('paste-text').value;
+    if (!text.trim()) throw new Error('Paste the transcript first.');
+    const data = await api('/analyze_transcript', { ...setup(), text, url: el('paste-url').value.trim() || null });
+    leaveLive();
+    await showMatch(data);
+  });
+
+  const readReport = () => run(el('report-btn'), 'Reading the report.', async () => {
+    const url = el('report-url').value.trim();
+    if (!url) throw new Error('Enter a match report link first.');
+    const data = await api(`/analyze_match_report?url=${encodeURIComponent(url)}`, {});
+    leaveLive();
+    hideBanner();
+    await showMatch(data);
+  });
+
+  const search = () => run(el('search-btn'), '', async () => {
+    const q = el('search-input').value.trim();
+    if (!q) throw new Error('Enter a search term first.');
+    const data = await api(`/search_key_moments?q=${encodeURIComponent(q)}&top_k=50`);
+    clearMatch();
+    renderMoments(data.results, `${data.count} result(s) for "${data.query}"`, 'Nothing found.');
+  });
+
+  function clearMatch() {
+    refreshNo += 1;
+    leaveLive();
+    match = null;
+    for (const id of ['filters', 'analysis', 'check', 'player']) el(id).hidden = true;
+    el('player').querySelector('iframe').removeAttribute('src');
   }
 
   function loadSample() {
     hideBanner();
-    const sample = [
-      { timestamp: '12:34', event_type: 'goal', description: 'Payne fires it into the bottom corner!', confidence: 0.96, player: 'J. Payne', team: 'APIA Leichhardt' },
-      { timestamp: '38:02', event_type: 'yellow_card', description: 'Booked for a late challenge in midfield.', confidence: 0.9, player: '', team: 'Sydney United' },
-      { timestamp: '61:15', event_type: 'substitution', description: 'Fresh legs on as the winger comes off.', confidence: 0.88, player: '', team: 'APIA Leichhardt' },
-      { timestamp: '77:40', event_type: 'red_card', description: 'Straight red for the reckless tackle.', confidence: 0.93, player: '', team: 'Sydney United' },
-    ];
-    renderMoments(sample, '2 goals | 2 cards | 1 substitutions | 4 total moments (sample data)');
+    clearMatch();
+    renderMoments([
+      { timestamp: '12:34', event_type: 'goal', description: 'Payne fires it into the bottom corner!', players: ['J. Payne'], team: 'APIA Leichhardt' },
+      { timestamp: '38:02', event_type: 'yellow_card', description: 'Booked for a late challenge in midfield.', team: 'Sydney United 58' },
+      { timestamp: '1:01:15', event_type: 'substitution', description: 'Fresh legs on as the winger comes off.', team: 'APIA Leichhardt' },
+      { timestamp: '1:17:40', event_type: 'red_card', description: 'Straight red for the reckless tackle.', team: 'Sydney United 58' },
+    ], '1 goal | 2 cards | 1 substitution | 4 total moments (made-up sample)');
   }
 
   function clearResults() {
     hideBanner();
+    clearMatch();
     renderMoments([], '');
   }
 
-  el('detect-btn').addEventListener('click', detectMoments);
-  el('search-btn').addEventListener('click', searchMoments);
+  function setTypes(types) {
+    document.querySelectorAll('#type-chips input').forEach((i) => { i.checked = types.includes(i.value); });
+    refreshSafely();
+  }
+
+  el('type-chips').append(...Object.entries(LABELS).map(([value, label]) => {
+    const input = node('input', { type: 'checkbox', value, checked: true });
+    input.addEventListener('change', refreshSafely);
+    return node('label', { className: 'chip' }, input, label);
+  }));
+  el('types-all').addEventListener('click', () => setTypes(Object.keys(LABELS)));
+  el('types-main').addEventListener('click', () => setTypes(MAIN));
+  el('types-chances').addEventListener('click', () => setTypes(CHANCES));
+  for (const id of ['team-filter', 'player-filter', 'hide-unsure', 'all-mentions']) el(id).addEventListener('change', refreshSafely);
+
+  for (const tab of document.querySelectorAll('[data-tab]')) {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('[data-tab]').forEach((t) => t.setAttribute('aria-selected', String(t === tab)));
+      document.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== tab.dataset.tab; });
+      el('setup').hidden = tab.dataset.tab === 'report';
+    });
+  }
+
+  el('detect-btn').addEventListener('click', detect);
+  el('paste-btn').addEventListener('click', paste);
+  el('report-btn').addEventListener('click', readReport);
+  el('search-btn').addEventListener('click', search);
   el('sample-btn').addEventListener('click', loadSample);
   el('clear-btn').addEventListener('click', clearResults);
-  el('url-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') detectMoments(); });
-  el('search-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') searchMoments(); });
+  el('check-btn').addEventListener('click', () => run(el('check-btn'), '', checkMatch));
+  el('live-tab-btn').addEventListener('click', () => run(el('live-tab-btn'), '', () => listen(true)).then(lockListen));
+  el('live-mic-btn').addEventListener('click', () => run(el('live-mic-btn'), '', () => listen(false)).then(lockListen));
+  el('live-stop-btn').addEventListener('click', stopListening);
+  const lockListen = () => { el('live-tab-btn').disabled = el('live-mic-btn').disabled = Boolean(live && live.listening); };
+  const addLine = () => run(el('live-line-btn'), '', async () => {
+    const text = el('live-line').value.trim();
+    if (!text) throw new Error('Type a line first.');
+    await ensureLive();
+    el('live-line').value = '';
+    await sendLine(text, liveSeconds());
+  });
+  el('live-line-btn').addEventListener('click', addLine);
+  for (const [id, action] of [['url-input', detect], ['search-input', search], ['report-url', readReport], ['live-line', addLine]]) {
+    el(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') action(); });
+  }
+
+  api('/options').then((o) => {
+    el('clubs').append(...o.clubs.map((c) => node('option', { value: c })));
+    el('gemini-hint').hidden = o.gemini_ready;
+    el('sofa-field').hidden = !o.sofascore_matches.length;
+    el('sofa-select').append(...o.sofascore_matches.map((m) => node('option', {
+      value: m.event_id, textContent: `${m.date}  ${m.home} ${m.score || 'v'} ${m.away}`,
+    })));
+  }).catch(() => {});  // the page says so when a button needs the engine
 </script>
 
 </body>

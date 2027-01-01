@@ -21,10 +21,6 @@ class Cue:
 _CLOCK = r"(?:(\d{1,2}):)?(\d{1,3}):([0-5]\d)(?:[.,]\d{1,3})?"
 _CAPTION_RANGE_RE = re.compile(rf"^\s*{_CLOCK}\s*-->\s*")
 _LEADING_RE = re.compile(rf"^\s*[\[(]?{_CLOCK}[\])]?(?!\d)\s*[-–—:|]?\s*(.*)$")
-# YouTube's copied transcript adds a spoken version of the time: "1 minute, 5 seconds".
-_SPOKEN_TIME_RE = re.compile(
-    r"^(?:\d+ hours?)?,? ?(?:\d+ minutes?)?,? ?(?:\d+ seconds?)?(?=\s|$|[A-Z])"
-)
 _TAG_RE = re.compile(r"<[^>]{0,80}>")
 _SOUND_ONLY_RE = re.compile(r"^[\[(][^\])]*[\])]$")
 
@@ -39,6 +35,15 @@ def format_time(seconds: float | None) -> str | None:
     total = int(seconds)
     h, m, s = total // 3600, total % 3600 // 60, total % 60
     return f"{h}:{m:02d}:{s:02d}" if h else f"{m:02d}:{s:02d}"
+
+
+def _strip_spoken_time(text: str, start: float) -> str:
+    """YouTube's copied transcript repeats each time in words: "1:12" then "1 minute, 12 seconds",
+    sometimes run into the text. Only that exact time is removed, so "5 minutes left" survives."""
+    h, m, s = int(start) // 3600, int(start) % 3600 // 60, int(start) % 60
+    parts = [f"{n} {unit}{'' if n == 1 else 's'}" for n, unit in ((h, "hour"), (m, "minute"), (s, "second")) if n]
+    spoken = re.match(r",?\s*".join(map(re.escape, parts)), text) if parts else None
+    return text[spoken.end():].strip() if spoken else text
 
 
 def parse_transcript(source: str | list[str]) -> list[Cue]:
@@ -67,14 +72,14 @@ def parse_transcript(source: str | list[str]) -> list[Cue]:
             start = _seconds(*m.groups()[:3])
             text = m.group(4).strip()
             if text:
-                text = _SPOKEN_TIME_RE.sub("", text, count=1).strip()
+                text = _strip_spoken_time(text, start)
             if not text:
                 pending = start
                 continue
         else:
             text, start = line, pending
             if pending is not None:
-                text = _SPOKEN_TIME_RE.sub("", text, count=1).strip()
+                text = _strip_spoken_time(text, pending)
                 if not text:
                     continue
             pending = None

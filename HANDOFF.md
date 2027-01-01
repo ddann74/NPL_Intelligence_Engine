@@ -1,5 +1,7 @@
 # Handoff — What Only a Human Can Unblock From Here
 
+> This describes the first version. README.md is up to date.
+
 This Ralph loop has run 26+ iterations (fixing/building, verifying/hardening, and a few
 confirming genuine blockers with real evidence rather than assumptions). The repo now has: a
 tested FastAPI backend, a real detection engine with measured (if synthetic-data) accuracy, a
