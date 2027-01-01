@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from app.analysis import analyse
-from app.commentary import Cue, format_time, parse_transcript
+from app.commentary import Cue, format_time, parse_transcript, youtube_video_id
 from app.entities import CLUBS, Roster, same_team
 from app.match_report import (
     LeagueReportFetcher, MatchReportFetchError, MatchReportFetcher, SampleMatchReportFetcher, report_cues,
@@ -30,7 +30,7 @@ from app.official import (
     MatchRecord, compare, find_event_id, list_matches, load_sofascore, parse_report_stats, sofascore_folder,
 )
 from app.patterns import EVENT_TYPES, UNSURE, Moment, detect
-from app.transcript import GeminiTranscriptFetcher, SampleTranscriptFetcher, TranscriptFetchError, TranscriptFetcher
+from app.transcript import SampleTranscriptFetcher, TranscriptFetchError, TranscriptFetcher, VideoTranscriptFetcher
 from app.video_anchor import AnchorPoint, interpolate_timestamp, match_chapter_to_event, parse_chapter_markers
 
 APP_VERSION = "0.2.0-dev"
@@ -53,9 +53,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-YOUTUBE_URL_RE = re.compile(
-    r"^https?://(?:(?:www|m)\.)?(?:youtube\.com/(?:watch\?(?:[^#\s]*&)?v=|live/)|youtu\.be/)([\w-]{11})(?![\w-])"
-)
 HTTP_URL_RE = re.compile(r"^https?://[^\s/]+")
 MAX_LIVE_LINES = 20_000
 
@@ -99,6 +96,7 @@ class AnalyzeMatchResponse(BaseModel):
     video_id: str | None
     teams: list[str]
     players: list[str]
+    has_record: bool  # an official record is known, so the check can run straight away
     lines: int
     untimed_lines: int
     key_moments_count: int
@@ -175,7 +173,7 @@ def _sample_mode() -> bool:
 def get_transcript_fetcher() -> TranscriptFetcher:
     if _sample_mode():
         return SampleTranscriptFetcher()
-    return GeminiTranscriptFetcher()
+    return VideoTranscriptFetcher()
 
 
 def get_match_report_fetcher() -> MatchReportFetcher:
@@ -184,15 +182,10 @@ def get_match_report_fetcher() -> MatchReportFetcher:
     return LeagueReportFetcher()
 
 
-def _video_id(url: str | None) -> str | None:
-    m = YOUTUBE_URL_RE.match(url or "")
-    return m.group(1) if m else None
-
-
 def _optional_video_id(url: str | None) -> str | None:
     if not url:
         return None
-    video_id = _video_id(url)
+    video_id = youtube_video_id(url)
     if video_id is None:
         raise HTTPException(status_code=400, detail="url must be a valid YouTube video URL")
     return video_id
@@ -317,6 +310,7 @@ def _response(match_id: str, match: Match) -> AnalyzeMatchResponse:
         video_id=match.video_id,
         teams=match.roster.teams,
         players=sorted(match.roster.players),
+        has_record=match.record is not None,
         lines=len(match.cues),
         untimed_lines=sum(c.start is None for c in match.cues),
         key_moments_count=len(match.moments),
@@ -354,7 +348,6 @@ def options():
     return {
         "event_types": EVENT_TYPES,
         "clubs": list(CLUBS),
-        "gemini_ready": bool(os.environ.get("GEMINI_API_KEY")) or _sample_mode(),
         "sofascore_matches": list_matches(root) if root else [],
     }
 
@@ -366,7 +359,7 @@ def analyze_match(
     fetcher: TranscriptFetcher = Depends(get_transcript_fetcher),
     reports: MatchReportFetcher = Depends(get_match_report_fetcher),
 ):
-    video_id = _video_id(url)
+    video_id = youtube_video_id(url)
     if video_id is None:
         raise HTTPException(status_code=400, detail="url must be a valid YouTube video URL")
     setup = setup or MatchSetup()

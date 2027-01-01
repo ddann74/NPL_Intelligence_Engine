@@ -61,11 +61,10 @@ function check(name, ok, detail = '') {
 
     await page.goto(base);
     await settle();
-    check('without a key, the page says how to go on', await page.isVisible('#gemini-hint'));
-    await page.fill('#url-input', video);
+    await page.fill('#url-input', 'https://example.com/not-a-video');
     await page.click('#detect-btn');
     await failed();
-    check('a video without a key gives an error, not made-up moments', (await banner()).includes('GEMINI_API_KEY') && !(await types()).length);
+    check('a wrong link gives an error', (await banner()).includes('valid YouTube') && !(await types()).length);
 
     await page.click('[data-tab=paste]');
     await page.fill('#paste-text', transcript);
@@ -99,8 +98,7 @@ function check(name, ok, detail = '') {
     check('watch opens the video 10 seconds early', src.includes('/embed/abcdefghijk?start=2190&'), src);
     check('excitement chart', (await page.$$('#bars button')).length === 91 && (await page.$$('#peaks li')).length > 0);
 
-    await page.click('#check-btn');
-    await page.waitForSelector('#check-result h3');
+    await page.waitForSelector('#check-result h3');  // runs by itself when the match is in SofaScore
     const result = await page.textContent('#check-result');
     check('SofaScore check', /Missed by the commentary filter \(1\)/.test(result) && /Confirmed \(2\)/.test(result) && /Not in the official record \(1\)/.test(result), result);
     await shot('check');

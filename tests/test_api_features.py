@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app, get_match_report_fetcher
 from app.match_report import LeagueReportFetcher, MatchReportFetchError, MatchReportFetcher
+from app.transcript import NoTranscript, YouTubeTranscriptFetcher
 
 client = TestClient(app)
 VIDEO = "https://www.youtube.com/watch?v=abcdefghijk"
@@ -88,6 +89,11 @@ def test_lines_cannot_be_added_to_a_finished_match():
 def test_no_made_up_moments_without_a_key(monkeypatch):
     monkeypatch.delenv("NPL_SAMPLE_MODE")
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+
+    def no_transcript(self, url):
+        raise NoTranscript("No transcript.")
+
+    monkeypatch.setattr(YouTubeTranscriptFetcher, "fetch", no_transcript)
     resp = client.post("/analyze_match", params={"url": VIDEO})
     assert resp.status_code == 502 and "GEMINI_API_KEY" in resp.json()["detail"]
 

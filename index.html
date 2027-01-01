@@ -306,7 +306,7 @@
         <input type="text" id="url-input" placeholder="https://www.youtube.com/watch?v=..." />
         <button class="btn-primary" id="detect-btn">Detect key moments</button>
       </div>
-      <p class="hint" id="gemini-hint" hidden>Reading a video directly needs a Gemini API key. Without one, open the video on YouTube, choose Show transcript, and use Paste transcript instead.</p>
+      <p class="hint">Reads the transcript YouTube shows for the video.</p>
     </div>
 
     <div data-panel="paste" class="stack" hidden>
@@ -637,6 +637,7 @@
     }
     await refresh();
     await showAnalysis();
+    if (isNew && data.has_record && ['video', 'transcript'].includes(data.source)) await checkMatch();
   }
 
   // ------------------------------------------------------------ analysis
@@ -832,7 +833,7 @@
 
   // ------------------------------------------------------------ actions
 
-  const detect = () => run(el('detect-btn'), 'Reading the commentary. A full match can take several minutes.', async () => {
+  const detect = () => run(el('detect-btn'), 'Reading the commentary.', async () => {
     const url = el('url-input').value.trim();
     if (!url) throw new Error('Enter a YouTube match link first.');
     const data = await api(`/analyze_match?url=${encodeURIComponent(url)}`, setup());
@@ -939,7 +940,6 @@
 
   api('/options').then((o) => {
     el('clubs').append(...o.clubs.map((c) => node('option', { value: c })));
-    el('gemini-hint').hidden = o.gemini_ready;
     el('sofa-field').hidden = !o.sofascore_matches.length;
     el('sofa-select').append(...o.sofascore_matches.map((m) => node('option', {
       value: m.event_id, textContent: `${m.date}  ${m.home} ${m.score || 'v'} ${m.away}`,

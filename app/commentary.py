@@ -21,12 +21,20 @@ class Cue:
 _CLOCK = r"(?:(\d{1,2}):)?(\d{1,3}):([0-5]\d)(?:[.,]\d{1,3})?"
 _CAPTION_RANGE_RE = re.compile(rf"^\s*{_CLOCK}\s*-->\s*")
 _LEADING_RE = re.compile(rf"^\s*[\[(]?{_CLOCK}[\])]?(?!\d)\s*[-–—:|]?\s*(.*)$")
+_YOUTUBE_URL_RE = re.compile(
+    r"^https?://(?:(?:www|m)\.)?(?:youtube\.com/(?:watch\?(?:[^#\s]*&)?v=|live/)|youtu\.be/)([\w-]{11})(?![\w-])"
+)
 _TAG_RE = re.compile(r"<[^>]{0,80}>")
 _SOUND_ONLY_RE = re.compile(r"^[\[(][^\])]*[\])]$")
 
 
 def _seconds(hours: str | None, minutes: str, seconds: str) -> float:
     return int(hours or 0) * 3600 + int(minutes) * 60 + int(seconds)
+
+
+def youtube_video_id(url: str | None) -> str | None:
+    m = _YOUTUBE_URL_RE.match(url or "")
+    return m.group(1) if m else None
 
 
 def format_time(seconds: float | None) -> str | None:

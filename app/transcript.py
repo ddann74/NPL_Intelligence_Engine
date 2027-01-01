@@ -8,10 +8,16 @@ SampleTranscriptFetcher returns fixed lines and is only used when NPL_SAMPLE_MOD
 
 import os
 from abc import ABC, abstractmethod
+from pathlib import Path
 
 import httpx
+from youtube_transcript_api import (
+    CouldNotRetrieveTranscript, NoTranscriptFound, RequestBlocked, TranscriptsDisabled, YouTubeTranscriptApi,
+)
 
-from app.commentary import format_time, parse_transcript
+from app.commentary import format_time, parse_transcript, youtube_video_id
+
+TRANSCRIPT_FOLDER = Path(__file__).resolve().parent.parent / "transcripts"
 
 
 class TranscriptFetcher(ABC):
@@ -39,6 +45,71 @@ class SampleTranscriptFetcher(TranscriptFetcher):
             "Payne scores from close range, what a finish!",
             "Yellow card shown for the late challenge.",
         ]
+
+
+class NoTranscript(TranscriptFetchError):
+    """The video is reachable but has no English transcript."""
+
+
+class YouTubeTranscriptFetcher(TranscriptFetcher):
+    """
+    Reads the transcript YouTube already shows for a video, one video per request. It uses the
+    youtube-transcript-api package, which is not an official YouTube service and can stop working.
+
+    Each transcript is kept in the transcripts folder, so a video is only ever asked for once.
+    If YouTube blocks the request it stops there: no retries, proxies or other ways round.
+    """
+
+    LANGUAGES = ("en-AU", "en", "en-GB", "en-US")
+
+    def __init__(self, api=None, folder: Path = TRANSCRIPT_FOLDER) -> None:
+        self._api = api or YouTubeTranscriptApi()
+        self._folder = folder
+
+    def fetch(self, url: str) -> list[str]:
+        video_id = youtube_video_id(url)
+        if video_id is None:
+            raise TranscriptFetchError(f"{url} is not a YouTube video link.")
+        saved = self._folder / f"{video_id}.txt"
+        if saved.is_file():
+            return saved.read_text(encoding="utf-8").splitlines()
+
+        try:
+            snippets = self._api.fetch(video_id, languages=self.LANGUAGES)
+        except (TranscriptsDisabled, NoTranscriptFound) as e:
+            raise NoTranscript("This video has no English transcript on YouTube.") from e
+        except RequestBlocked as e:
+            raise TranscriptFetchError(
+                "YouTube refused to give this computer the transcript. Open the video, choose Show transcript, "
+                "and use Paste transcript instead."
+            ) from e
+        except CouldNotRetrieveTranscript as e:
+            raise TranscriptFetchError(f"YouTube could not give the transcript: {e.cause}") from e
+        except OSError as e:  # requests' connection errors
+            raise TranscriptFetchError("Could not reach YouTube.") from e
+
+        lines = [f"[{format_time(s.start)}] {' '.join(s.text.split())}" for s in snippets if s.text.strip()]
+        if not lines:
+            raise NoTranscript("This video's transcript is empty.")
+        self._folder.mkdir(exist_ok=True)
+        saved.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return lines
+
+
+class VideoTranscriptFetcher(TranscriptFetcher):
+    """YouTube's own transcript first. Gemini only for a video without one, when a key is set."""
+
+    def __init__(self, youtube: TranscriptFetcher | None = None, gemini: TranscriptFetcher | None = None) -> None:
+        self._youtube = youtube or YouTubeTranscriptFetcher()
+        self._gemini = gemini or (GeminiTranscriptFetcher() if os.environ.get("GEMINI_API_KEY") else None)
+
+    def fetch(self, url: str) -> list[str]:
+        try:
+            return self._youtube.fetch(url)
+        except NoTranscript as e:
+            if self._gemini is None:
+                raise NoTranscript(f"{e} Set GEMINI_API_KEY to have Gemini listen to the video instead.") from e
+            return self._gemini.fetch(url)
 
 
 class GeminiTranscriptFetcher(TranscriptFetcher):
