@@ -23,6 +23,8 @@ class SpeechError(Exception):
 
 
 Word = tuple[float, float, str]  # start, end, text with its leading space
+OPENING = "Football commentary."
+MOST_NAMES = 40  # a longer list slows the model and crowds out what it hears
 LONGEST_SILENCE = 2.5  # seconds of talking without a word before it is listened to again
 
 
@@ -34,12 +36,12 @@ class Spoken:
 
 def _prompt(roster: Roster) -> str:
     """Tells the model which names to expect, so they are spelt the way the filters need."""
-    surnames = [name.split()[-1] for name in roster.players]
-    parts = ["Football commentary."]
+    surnames = list(dict.fromkeys(name.split()[-1] for name in roster.players))[:MOST_NAMES]
+    parts = [OPENING]
     if roster.teams:
         parts.append(" against ".join(roster.teams) + ".")
     if surnames:
-        parts.append(", ".join(dict.fromkeys(surnames)) + ".")
+        parts.append(", ".join(surnames) + ".")
     return " ".join(parts)
 
 
@@ -50,7 +52,7 @@ def _words(text: str) -> str:
 def _reads_back(text: str, prompt: str) -> bool:
     """A name or two on its own is real commentary; a longer run of the prompt is not."""
     words = _words(text)
-    return words.count(" ") >= 2 and words in _words(prompt)
+    return words == _words(OPENING) or (words.count(" ") >= 2 and words in _words(prompt))
 
 
 def _believable(segment, prompt: str) -> bool:
@@ -189,9 +191,13 @@ class Transcriber:
         return [(s["start"] / SAMPLE_RATE, s["end"] / SAMPLE_RATE) for s in get_speech_timestamps(audio)]
 
     def _listen(self, audio, prompt: str) -> list[Word]:
+        # Noise can set Whisper repeating itself until it runs out of room, which takes longer than the
+        # match does. The last two limits stop that; people do not talk faster than they allow.
+        most_tokens = min(200, 30 + 8 * len(audio) // SAMPLE_RATE)
         segments, _ = self._model.transcribe(
             audio, language="en", beam_size=2, initial_prompt=prompt or None, vad_filter=True,
             condition_on_previous_text=False, temperature=[0.0, 0.2, 0.4], word_timestamps=True,
+            no_repeat_ngram_size=6, max_new_tokens=most_tokens,
         )
         words = []
         for s in segments:
