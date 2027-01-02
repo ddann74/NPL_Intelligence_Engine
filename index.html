@@ -306,11 +306,17 @@
       <label for="url-input">YouTube match link</label>
       <div class="row">
         <input type="text" id="url-input" placeholder="https://www.youtube.com/watch?v=..." />
-        <button class="btn-primary" id="listen-btn">Play and listen</button>
-        <button class="btn-secondary" id="detect-btn">Read without playing</button>
+        <button class="btn-primary" id="detect-btn">Find key moments</button>
+        <button class="btn-secondary" id="listen-btn">Play and listen</button>
       </div>
-      <p class="hint">Play and listen turns the commentary into text on this computer, while the match plays here. Share this tab when Chrome asks, with its sound. Playing at 1.5 speed saves time but may miss more words.</p>
-      <p class="hint">Read without playing uses Google's Gemini if you have set a key. Otherwise it asks YouTube for its transcript, which YouTube often refuses.</p>
+      <p class="hint">Find key moments reads the video's own transcript, which is quickest. If there isn't one, Play and listen turns the commentary into text on this computer while the match plays here. Share this tab when Chrome asks, with its sound.</p>
+      <div id="no-transcript" hidden>
+        <p>No transcript could be read for this video.</p>
+        <div class="row">
+          <button class="btn-primary" id="fallback-listen-btn">Play and listen instead</button>
+          <button class="btn-secondary" id="fallback-paste-btn">Paste the transcript</button>
+        </div>
+      </div>
     </div>
 
     <div data-panel="paste" class="stack" hidden>
@@ -515,7 +521,7 @@
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
       const detail = Array.isArray(data.detail) ? data.detail.map((d) => d.msg).join('. ') : data.detail;
-      throw new Error(detail || `Request failed (${resp.status})`);
+      throw Object.assign(new Error(detail || `Request failed (${resp.status})`), { status: resp.status });
     }
     return data;
   }
@@ -546,7 +552,7 @@
 
   function watch(videoId, seconds) {
     const at = Math.max(0, seconds - Number(el('lead-in').value));
-    if (live && live.capture) {
+    if (listening()) {
       // A second video here would be heard as commentary.
       window.open(`https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}&t=${at}s`, '_blank', 'noopener');
       return;
@@ -950,6 +956,7 @@
   const listening = () => Boolean(live && live.capture && !live.capture.stopped);
   function lockListen() {
     for (const id of ['live-tab-btn', 'live-mic-btn', 'listen-btn']) el(id).disabled = listening();
+    if (listening()) el('no-transcript').hidden = true;
   }
 
   // The sound is shared first: browsers only allow that question straight after a click.
@@ -987,7 +994,11 @@
   const detect = () => run(el('detect-btn'), 'Reading the commentary.', async () => {
     const url = el('url-input').value.trim();
     if (!url) throw new Error('Enter a YouTube match link first.');
-    const data = await api(`/analyze_match?url=${encodeURIComponent(url)}`, setup());
+    el('no-transcript').hidden = true;
+    const data = await api(`/analyze_match?url=${encodeURIComponent(url)}`, setup()).catch((err) => {
+      el('no-transcript').hidden = err.status !== 502;
+      throw err;
+    });
     leaveLive();
     hideBanner();
     await showMatch(data);
@@ -1077,6 +1088,12 @@
     el(id).addEventListener('click', () => run(el(id), '', () => listen(from)).then(lockListen));
   }
   el('live-stop-btn').addEventListener('click', stopListening);
+  el('fallback-listen-btn').addEventListener('click', () => el('listen-btn').click());
+  el('fallback-paste-btn').addEventListener('click', () => {
+    el('paste-url').value = el('url-input').value.trim();
+    document.querySelector('[data-tab=paste]').click();
+    el('paste-text').focus();
+  });
   const addLine = () => run(el('live-line-btn'), '', async () => {
     const text = el('live-line').value.trim();
     if (!text) throw new Error('Type a line first.');
@@ -1085,7 +1102,7 @@
     await send('lines', { lines: [{ text, seconds: liveSeconds() }] });
   });
   el('live-line-btn').addEventListener('click', addLine);
-  for (const [id, action] of [['url-input', () => el('listen-btn').click()], ['search-input', search], ['report-url', readReport], ['live-line', addLine]]) {
+  for (const [id, action] of [['url-input', detect], ['search-input', search], ['report-url', readReport], ['live-line', addLine]]) {
     el(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') action(); });
   }
 

@@ -36,13 +36,21 @@ def test_a_block_stops_after_one_request(tmp_path, monkeypatch):
 
 
 def test_no_transcript_says_how_to_go_on(tmp_path):
-    with pytest.raises(NoTranscript, match="GEMINI_API_KEY"):
+    with pytest.raises(NoTranscript, match="no English transcript"):
         YouTubeTranscriptFetcher(Api(TranscriptsDisabled("abcdefghijk")), tmp_path).fetch(URL)
 
 
-def test_with_a_key_gemini_is_asked_once_and_youtube_never(tmp_path):
-    api, asked = Api([]), []
+def test_the_videos_own_transcript_comes_first(tmp_path):
+    def never(url):
+        raise AssertionError("not needed")
+
+    fetcher = VideoTranscriptFetcher(YouTubeTranscriptFetcher(Api([(1, "hi")]), tmp_path), SimpleNamespace(fetch=never))
+    assert fetcher.fetch(URL) == ["[00:01] hi"]
+
+
+def test_without_a_transcript_gemini_is_asked_once(tmp_path):
+    api, asked = Api(TranscriptsDisabled("abcdefghijk")), []
     gemini = SimpleNamespace(fetch=lambda url: asked.append(url) or ["[00:01] hi"])
     fetcher = VideoTranscriptFetcher(YouTubeTranscriptFetcher(api, tmp_path), gemini)
     assert fetcher.fetch(URL) == fetcher.fetch(URL) == ["[00:01] hi"]
-    assert len(asked) == 1 and api.calls == 0
+    assert len(asked) == 1 and api.calls == 1

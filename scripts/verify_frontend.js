@@ -66,6 +66,17 @@ function check(name, ok, detail = '') {
     await failed();
     check('a wrong link gives an error', (await banner()).includes('valid YouTube') && !(await types()).length);
 
+    check('a wrong link does not offer listening', await page.isHidden('#no-transcript'));
+
+    await page.route('**/analyze_match?*', (r) => r.fulfill({ status: 502, json: { detail: 'This video has no English transcript on YouTube.' } }));
+    await page.click('#detect-btn');
+    await page.waitForSelector('#fallback-listen-btn', { state: 'visible' });
+    await shot('no-transcript');
+    await page.click('#fallback-paste-btn');
+    check('without a transcript, the page offers listening or pasting', await page.isVisible('#paste-text')
+      && (await page.inputValue('#paste-url')) === 'https://example.com/not-a-video');
+    await page.unroute('**/analyze_match?*');
+
     await page.click('[data-tab=paste]');
     await page.fill('#paste-text', transcript);
     await page.fill('#paste-url', video);

@@ -89,11 +89,11 @@ class YouTubeTranscriptFetcher(TranscriptFetcher):
         try:
             snippets = self._api.fetch(video_id, languages=self.LANGUAGES)
         except (TranscriptsDisabled, NoTranscriptFound) as e:
-            raise NoTranscript("This video has no English transcript on YouTube. Set GEMINI_API_KEY to have Gemini listen to it instead.") from e
+            raise NoTranscript("This video has no English transcript on YouTube.") from e
         except RequestBlocked as e:
             raise TranscriptFetchError(
-                "YouTube refused to give this computer the transcript. Open the video, choose Show transcript, "
-                "and use Paste transcript instead, or set GEMINI_API_KEY to have Gemini listen to the video."
+                "YouTube refused to give this computer the transcript. The video may still have one: "
+                "open it, and if it offers Show transcript, copy the text into Paste transcript."
             ) from e
         except CouldNotRetrieveTranscript as e:
             raise TranscriptFetchError(f"YouTube could not give the transcript: {e.cause}") from e
@@ -108,21 +108,22 @@ class YouTubeTranscriptFetcher(TranscriptFetcher):
 
 
 class VideoTranscriptFetcher(TranscriptFetcher):
-    """Gemini when a key is set, because it is Google's own supported way to read a YouTube
-    video. Otherwise the transcript YouTube shows, which it often refuses to give a program.
-    A transcript already in the transcripts folder is used before either."""
+    """The video's own transcript first, because it is the quickest. If it has none, or YouTube
+    refuses, Gemini listens to the public video when a key is set. The page offers listening on
+    this computer when neither works."""
 
     def __init__(self, youtube: YouTubeTranscriptFetcher | None = None, gemini: TranscriptFetcher | None = None) -> None:
         self._youtube = youtube or YouTubeTranscriptFetcher()
         self._gemini = gemini or (GeminiTranscriptFetcher() if os.environ.get("GEMINI_API_KEY") else None)
 
     def fetch(self, url: str) -> list[str]:
-        if self._gemini is None:
+        try:
             return self._youtube.fetch(url)
-        lines = self._youtube.saved(url)
-        if lines is None:
-            lines = self._gemini.fetch(url)
-            self._youtube.save(url, lines)
+        except TranscriptFetchError:
+            if self._gemini is None:
+                raise
+        lines = self._gemini.fetch(url)
+        self._youtube.save(url, lines)
         return lines
 
 

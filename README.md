@@ -29,9 +29,9 @@ Then open http://localhost:8000. Matches are kept in memory and forgotten when i
 
 | Source | What it needs |
 |---|---|
-| **Paste transcript** | Nothing. On YouTube, choose *Show transcript*, copy it, and paste it with the video link. `.srt` and `.vtt` text also works. |
-| **Video: Play and listen** | Chrome or Edge on a computer. The match plays on the page and Whisper, a speech model, turns the commentary into text **on your computer**. No key, and the sound is not sent anywhere. Share this tab with its sound when asked. |
-| **Video: Read without playing** | With `GEMINI_API_KEY` set, Google's Gemini listens to the public video (`GEMINI_MODEL` changes the model). Otherwise it asks YouTube for the transcript, which YouTube refused on the one real try (2 January 2027). Transcripts are kept in `transcripts/`, so a video is read once. |
+| **Video: Find key moments** | Nothing. Reads the video's own transcript, the quickest way when it has one. YouTube refused it on the one real try (2 January 2027). If it does and `GEMINI_API_KEY` is set, Google's Gemini listens to the public video instead (`GEMINI_MODEL` changes the model). Transcripts are kept in `transcripts/`, so a video is read once. |
+| **Paste transcript** | Nothing. The dependable way to use YouTube's transcript: choose *Show transcript*, copy it, and paste it with the video link. `.srt` and `.vtt` text also works. |
+| **Video: Play and listen** | For a video without a transcript. Chrome or Edge on a computer. The match plays on the page and Whisper, a speech model, turns the commentary into text **on your computer**. No key, and the sound is not sent anywhere. Share this tab with its sound when asked. |
 | **Match report** | A link on nplnsw.com.au or footballnsw.com.au. `NPL_REPORT_HOSTS` allows more sites. |
 | **Live** | Chrome or Edge on a computer. Listens to another tab or the microphone with the same speech model. Typed lines also work. |
 
@@ -40,8 +40,9 @@ works without that site. If your computer cannot keep up, the page shows how far
 `WHISPER_MODEL=base.en` for a faster, less accurate model. What was heard is saved as text in `transcripts/heard-*.txt`,
 which can be pasted into *Paste transcript* later. `python scripts/speech_speed.py file.wav` measures the speed.
 
-Without a key, fetching the transcript uses `youtube-transcript-api`, which is not an official YouTube service, and YouTube's
-terms restrict automated access. If YouTube refuses, the page says so and does not try again another way.
+Fetching the transcript uses `youtube-transcript-api`, which is not an official YouTube service, and YouTube's
+terms restrict automated access. If YouTube refuses, YouTube is not asked again
+another way, and the page offers listening or pasting.
 
 If no commentary can be read, the page gives an error. It never shows made-up moments. Set `NPL_SAMPLE_MODE=1` to get
 fixed sample lines for development.
