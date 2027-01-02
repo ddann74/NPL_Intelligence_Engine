@@ -56,6 +56,19 @@ def sound(path: str, start: float, end: float):
                 yield at, part.to_ndarray()[0]
 
 
+def length(path: str) -> float:
+    with av.open(path) as file:
+        return (file.duration or 0) / av.time_base
+
+
+def progress(at: float, start: float, end: float, speed: float) -> str:
+    """[########------------] 40%  46:10 of 2:00:00, about 52 min left"""
+    part = min(1.0, max(0.0, (at - start) / (end - start))) if end > start else 1.0
+    left = max(0.0, end - at) / speed / 60 if speed else 0
+    bar = "#" * int(part * 30)
+    return f"[{bar:-<30}] {part:4.0%}  {format_time(at)} of {format_time(end)}, about {left:.0f} min left, {speed:.1f}x   "
+
+
 def pieces(path: str, start: float, end: float):
     """Pieces of at most 14 seconds, cut where it is quiet."""
     held, began = np.zeros(0, dtype=np.int16), None
@@ -97,6 +110,7 @@ def listen(args, roster: Roster) -> list[Cue]:
     saved, n = TRANSCRIPT_FOLDER / f"heard-{Path(args.file).stem}.txt", 2
     while saved.exists():  # never write over what an earlier run heard
         saved, n = TRANSCRIPT_FOLDER / f"heard-{Path(args.file).stem}-{n}.txt", n + 1
+    end = min(length(args.file), args.start + args.minutes * 60)
     cues, began, done = [], time.perf_counter(), 0.0
     with saved.open("w", encoding="utf-8") as out:
         try:
@@ -106,8 +120,8 @@ def listen(args, roster: Roster) -> list[Cue]:
                     out.write(f"[{format_time(at + s.start)}] {s.text}\n")
                 out.flush()
                 done += len(samples) / SAMPLE_RATE
-                print(f"\rHeard up to {format_time(at + len(samples) / SAMPLE_RATE)}, "
-                      f"{done / (time.perf_counter() - began):.1f}x live speed   ", end="", flush=True)
+                print("\r" + progress(at + len(samples) / SAMPLE_RATE, args.start, end, done / (time.perf_counter() - began)),
+                      end="", flush=True)
         except KeyboardInterrupt:
             print("\nStopped early.")
     print(f"\n{len(cues)} lines saved in {saved}")
