@@ -62,20 +62,26 @@ def _believable(segment, prompt: str) -> bool:
     return bool(_words(segment.text)) and not invented and not _reads_back(segment.text, prompt)
 
 
-def _unheard(speech: list[tuple[float, float]], words: list[Word]) -> list[tuple[float, float]]:
-    """Stretches of talking that no word covers."""
-    missing = []
+def _unheard(speech: list[tuple[float, float]], words: list[Word]) -> bool:
+    """Is there a stretch of talking that no word covers?"""
     for start, end in speech:
         at = start
         for a, b, _ in sorted(words):
             if b <= at or a >= end:
                 continue
             if a - at > LONGEST_SILENCE:
-                missing.append((at, a))
+                return True
             at = max(at, b)
         if end - at > LONGEST_SILENCE:
-            missing.append((at, end))
-    return missing
+            return True
+    return False
+
+
+def _quietest(audio) -> int:
+    """Where to cut the sound in two without cutting a word: the quietest fifth of a second near the middle."""
+    step = SAMPLE_RATE // 5
+    starts = range(len(audio) // 3, max(len(audio) // 3 + 1, len(audio) * 2 // 3), step)
+    return min(starts, key=lambda i: float((audio[i:i + step] ** 2).sum())) + step // 2
 
 
 def _sentences(words: list[Word]) -> list[Spoken]:
@@ -163,12 +169,17 @@ class Transcriber:
         audio = np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768
         with self._running:
             words = self._listen(audio, _prompt(roster))
-            # Whisper sometimes skips a passage and carries on as if it was never said. Speech with
-            # no words against it is listened to again by itself, and that can bring the passage back.
-            for start, end in _unheard(self._speech(audio), words):
-                log.debug("listening again to %.1f-%.1f", start, end)
-                again = self._listen(audio[int(start * SAMPLE_RATE):int(end * SAMPLE_RATE)], "")
-                words += [(a + start, b + start, text) for a, b, text in again]
+            # Whisper sometimes skips a passage and puts later words at the start, as if the rest was
+            # never said. Nothing from such a try can be trusted, so the sound is heard again in two
+            # halves, which makes it start from a different place.
+            if _unheard(self._speech(audio), words):
+                middle = _quietest(audio)
+                log.debug("words missing, listening again in two parts, cut at %.1f", middle / SAMPLE_RATE)
+                again = self._listen(audio[:middle], "")
+                again += [(a + middle / SAMPLE_RATE, b + middle / SAMPLE_RATE, text)
+                          for a, b, text in self._listen(audio[middle:], "")]
+                if len(again) > len(words):
+                    words = again
         return _sentences(sorted(words))
 
     def _speech(self, audio) -> list[tuple[float, float]]:

@@ -109,10 +109,22 @@ def test_each_sentence_gets_its_own_time():
     ]
 
 
-def test_a_skipped_passage_is_listened_to_again():
+def test_a_skipped_passage_is_listened_to_again_in_two_parts():
     pytest.importorskip("numpy")
-    t = whisper([segment("What a goal.", start=10)], [segment("He scores!", start=5)], speech=[(1.0, 11.5)])
-    assert t.transcribe(b"\0\0" * 16_000 * 12, Roster()) == [Spoken(6, "He scores!"), Spoken(10, "What a goal.")]
+    loud, quiet = struct.pack("<h", 9000), b"\0\0"
+    sound = loud * 16_000 * 7 + quiet * 16_000 + loud * 16_000 * 4  # a pause from 7 to 8 seconds
+    wrong = [segment("What a goal.", start=0)]
+    first, second = [segment("Over the bar. Corner. He scores!", start=1)], [segment("What a goal.", start=3)]
+    t = whisper(wrong, first, second, speech=[(0.5, 11.5)])
+    lines = t.transcribe(sound, Roster())
+    assert [s.text for s in lines] == ["Over the bar.", "Corner.", "He scores!", "What a goal."]
+    assert 10 < lines[-1].start < 11
+
+
+def test_a_second_listen_that_hears_less_is_not_used():
+    pytest.importorskip("numpy")
+    t = whisper([segment("What a goal.", start=10)], [], [segment("Goal.")], speech=[(1.0, 11.5)])
+    assert t.transcribe(b"\0\0" * 16_000 * 12, Roster()) == [Spoken(10, "What a goal.")]
 
 
 def test_a_missing_model_is_explained(monkeypatch):
