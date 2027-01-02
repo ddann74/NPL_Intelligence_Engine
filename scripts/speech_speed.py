@@ -1,0 +1,44 @@
+"""
+How fast does a speech model run here, and what does it hear?
+
+    python scripts/speech_speed.py commentary.wav [model ...]
+
+The file must be 16 kHz, 16-bit, one channel. The sound is sent through in 14-second pieces, as the
+page does. A speed under 1x cannot keep up with a match played at normal speed.
+"""
+
+import sys
+import time
+import wave
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from app.entities import Roster  # noqa: E402
+from app.speech import DEFAULT_MODEL, SAMPLE_RATE, Transcriber  # noqa: E402
+
+PIECE = 14 * SAMPLE_RATE * 2
+
+
+def main() -> None:
+    with wave.open(sys.argv[1]) as f:
+        if (f.getframerate(), f.getsampwidth(), f.getnchannels()) != (SAMPLE_RATE, 2, 1):
+            sys.exit("The file must be 16 kHz, 16-bit, one channel.")
+        sound = f.readframes(f.getnframes())
+    length = len(sound) / 2 / SAMPLE_RATE
+    for name in sys.argv[2:] or [DEFAULT_MODEL]:
+        t = Transcriber()
+        t.model_name = name
+        began = time.perf_counter()
+        t._load()
+        loaded = time.perf_counter()
+        if t.state != "ready":
+            sys.exit(t.error)
+        heard = [s.text for i in range(0, len(sound), PIECE) for s in t.transcribe(sound[i:i + PIECE], Roster())]
+        took = time.perf_counter() - loaded
+        print(f"{name} on {t.device}: loaded in {loaded - began:.1f} s, "
+              f"{length:.0f} s of sound in {took:.1f} s ({length / took:.1f}x)")
+        print("  " + "\n  ".join(heard))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,134 @@
+"""
+Speech to text on this computer. Whisper runs inside this program through faster-whisper:
+the sound is never sent anywhere and never written to disk. The only download is the model
+itself, once, from huggingface.co.
+"""
+
+import logging
+import os
+import re
+import threading
+from dataclasses import dataclass
+
+from app.entities import Roster
+
+SAMPLE_RATE = 16_000
+DEFAULT_MODEL = "small.en"
+
+log = logging.getLogger(__name__)
+
+
+class SpeechError(Exception):
+    """Speech to text is not available. The message is shown to the user."""
+
+
+@dataclass
+class Spoken:
+    start: float  # seconds into the audio
+    text: str
+
+
+def _prompt(roster: Roster) -> str:
+    """Tells the model which names to expect, so they are spelt the way the filters need."""
+    surnames = [name.split()[-1] for name in roster.players]
+    parts = ["Football commentary."]
+    if roster.teams:
+        parts.append(" against ".join(roster.teams) + ".")
+    if surnames:
+        parts.append(", ".join(dict.fromkeys(surnames)) + ".")
+    return " ".join(parts)
+
+
+def _words(text: str) -> str:
+    return " ".join(re.findall(r"\w+", text.lower()))
+
+
+def _reads_back(text: str, prompt: str) -> bool:
+    """A name or two on its own is real commentary; a longer run of the prompt is not."""
+    words = _words(text)
+    return words.count(" ") >= 2 and words in _words(prompt)
+
+
+class Transcriber:
+    """Loads the model once, in the background, and then takes one piece of sound at a time."""
+
+    def __init__(self) -> None:
+        self.model_name = os.environ.get("WHISPER_MODEL") or DEFAULT_MODEL
+        self.device = ""
+        self.state = "idle"  # idle | loading | ready | failed
+        self.error = ""
+        self._model = None
+        self._starting = threading.Lock()
+        self._running = threading.Lock()
+
+    def status(self) -> dict:
+        return {"state": self.state, "model": self.model_name, "device": self.device, "error": self.error}
+
+    def start(self) -> None:
+        with self._starting:
+            if self.state in ("loading", "ready"):
+                return
+            self.state, self.error = "loading", ""
+            threading.Thread(target=self._load, daemon=True).start()
+
+    def _load(self) -> None:
+        try:
+            self._model = self._open_model()
+            self.state = "ready"
+        except ImportError:
+            self._fail("The speech model is not installed. Close this window and start run.bat again, "
+                       "or run: pip install -r requirements-speech.txt")
+        except Exception as e:  # any download or hardware failure ends here, to be shown on the page
+            log.exception("could not load the speech model")
+            self._fail(f"The speech model could not be loaded: {e}")
+
+    def _fail(self, message: str) -> None:
+        self.error, self.state = message, "failed"
+
+    def _open_model(self):
+        import numpy as np
+        from faster_whisper import WhisperModel, download_model
+
+        try:  # once downloaded, nothing is asked of the internet again
+            files = download_model(self.model_name, local_files_only=True)
+        except (OSError, ValueError):
+            files = download_model(self.model_name)
+
+        wanted = os.environ.get("WHISPER_DEVICE")
+        for device, precision in (("cuda", "int8_float16"), ("cpu", "int8")):
+            if wanted and device != wanted:
+                continue
+            try:
+                threads = max(1, (os.cpu_count() or 4) // 2)
+                model = WhisperModel(files, device=device, compute_type=precision, cpu_threads=threads)
+                # A graphics card can be found and still lack its libraries, which only shows on first use.
+                list(model.transcribe(np.zeros(SAMPLE_RATE, dtype=np.float32), language="en")[0])
+            except (RuntimeError, ValueError) as e:
+                if device == "cpu" or wanted:
+                    raise
+                log.info("not using the graphics card: %s", e)
+                continue
+            self.device = device
+            return model
+        raise SpeechError(f"WHISPER_DEVICE must be cuda or cpu, not {wanted}.")
+
+    def transcribe(self, pcm: bytes, roster: Roster) -> list[Spoken]:
+        """`pcm` is 16-bit, 16 kHz, one-channel sound."""
+        if self.state != "ready":
+            raise SpeechError(self.error or "The speech model is not ready yet.")
+        import numpy as np
+
+        audio = np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768
+        prompt = _prompt(roster)
+        with self._running:
+            segments, _ = self._model.transcribe(
+                audio, language="en", beam_size=2, initial_prompt=prompt, vad_filter=True,
+                condition_on_previous_text=False, temperature=[0.0, 0.4],
+            )
+            heard = list(segments)
+        return [
+            Spoken(s.start, s.text.strip()) for s in heard
+            # Crowd noise alone can make Whisper invent words or read its prompt back.
+            if s.text.strip() and s.no_speech_prob < 0.6 and s.avg_logprob > -1.0
+            and not _reads_back(s.text, prompt)
+        ]

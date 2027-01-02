@@ -14,7 +14,8 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
@@ -30,7 +31,8 @@ from app.official import (
     MatchRecord, compare, find_event_id, list_matches, load_sofascore, parse_report_stats, sofascore_folder,
 )
 from app.patterns import EVENT_TYPES, UNSURE, Moment, detect
-from app.transcript import SampleTranscriptFetcher, TranscriptFetchError, TranscriptFetcher, VideoTranscriptFetcher
+from app.speech import SAMPLE_RATE, SpeechError, Transcriber
+from app.transcript import TRANSCRIPT_FOLDER, SampleTranscriptFetcher, TranscriptFetchError, TranscriptFetcher, VideoTranscriptFetcher
 from app.video_anchor import AnchorPoint, interpolate_timestamp, match_chapter_to_event, parse_chapter_markers
 
 APP_VERSION = "0.2.0-dev"
@@ -55,6 +57,7 @@ app.add_middleware(
 
 HTTP_URL_RE = re.compile(r"^https?://[^\s/]+")
 MAX_LIVE_LINES = 20_000
+MAX_SOUND_SECONDS = 30  # one piece of sound; Whisper itself listens in 30-second windows
 
 
 @dataclass
@@ -72,6 +75,7 @@ class Match:
 # In memory, so everything is forgotten when the server stops (PRD.md 6.4: no database needed).
 _MATCHES: dict[str, Match] = {}
 _LOCK = threading.Lock()
+_TRANSCRIBER = Transcriber()
 
 
 class KeyMoment(BaseModel):
@@ -180,6 +184,10 @@ def get_match_report_fetcher() -> MatchReportFetcher:
     if _sample_mode():
         return SampleMatchReportFetcher()
     return LeagueReportFetcher()
+
+
+def get_transcriber() -> Transcriber:
+    return _TRANSCRIBER
 
 
 def _optional_video_id(url: str | None) -> str | None:
@@ -412,6 +420,72 @@ def add_live_lines(match_id: str, body: LiveLines):
         # The whole feed is read again, so a later "no goal, offside" can correct an earlier goal.
         _describe(match)
         return _response(match_id, match)
+
+
+@app.get("/speech")
+def speech_status(transcriber: Transcriber = Depends(get_transcriber)):
+    return transcriber.status()
+
+
+@app.post("/speech/start")
+def start_speech(transcriber: Transcriber = Depends(get_transcriber)):
+    """Load the speech model in the background. The first time, this downloads it."""
+    transcriber.start()
+    return transcriber.status()
+
+
+@app.post("/live/{match_id}/sound", response_model=AnalyzeMatchResponse)
+async def add_live_sound(
+    match_id: str,
+    request: Request,
+    seconds: float = Query(ge=0, le=86_400),
+    rate: float = Query(default=1, ge=0.25, le=2),
+    transcriber: Transcriber = Depends(get_transcriber),
+):
+    """
+    A piece of sound as 16-bit, 16 kHz, one-channel samples. `seconds` is the video position where
+    it starts and `rate` the playback speed, so words land at the right place in the video.
+    """
+    # A web page elsewhere cannot send this content type here without the browser asking first.
+    if request.headers.get("content-type") != "application/octet-stream":
+        raise HTTPException(status_code=415, detail="Send the sound as application/octet-stream.")
+    match = _get(match_id)
+    if match.source != "live":
+        raise HTTPException(status_code=409, detail="That match is not a live feed.")
+    sound = bytearray()
+    async for part in request.stream():
+        sound += part
+        if len(sound) > MAX_SOUND_SECONDS * SAMPLE_RATE * 2:
+            raise HTTPException(status_code=413, detail=f"Send at most {MAX_SOUND_SECONDS} seconds at a time.")
+    if not sound or len(sound) % 2:
+        raise HTTPException(status_code=400, detail="That is not 16-bit sound.")
+
+    def work() -> AnalyzeMatchResponse:
+        try:
+            spoken = transcriber.transcribe(bytes(sound), match.roster)
+        except SpeechError as e:
+            raise HTTPException(status_code=503, detail=str(e)) from e
+        end = seconds + len(sound) / 2 / SAMPLE_RATE * rate
+        with _LOCK:
+            # Listening to a part again replaces what was heard there before.
+            kept = [c for c in match.cues if c.start is None or not seconds <= c.start < end]
+            if len(kept) + len(spoken) > MAX_LIVE_LINES:
+                raise HTTPException(status_code=413, detail="This live feed is full. Start a new one.")
+            new = [Cue(s.text, min(seconds + s.start * rate, end - 0.01)) for s in spoken]
+            match.cues = sorted(kept + new, key=lambda c: c.start if c.start is not None else 0)
+            _describe(match)
+            _save_heard(match_id, match)
+            return _response(match_id, match)
+
+    return await run_in_threadpool(work)
+
+
+def _save_heard(match_id: str, match: Match) -> None:
+    """Keep what was heard as text that Paste transcript can read, in case the server stops."""
+    TRANSCRIPT_FOLDER.mkdir(exist_ok=True)
+    lines = [f"[{format_time(c.start)}] {c.text}" if c.start is not None else c.text for c in match.cues]
+    path = TRANSCRIPT_FOLDER / f"heard-{match.video_id or 'live'}-{match_id}.txt"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 @app.get("/matches/{match_id}/moments")

@@ -9,7 +9,7 @@ Finds the key moments in NPL NSW match commentary and opens the video at each on
 - **Commentator analysis:** who is named most, praise against criticism, and the most excited minutes.
 - **Official check:** compares goals, cards, substitutions and penalties with your SofaScore files or an
   NPL NSW match report, and lists what was missed or is not on record.
-- **Live:** turns a match's sound into text in Chrome and filters it while the match is played.
+- **Live:** turns a match's sound into text on your computer and filters it while the match is played.
 
 ## Start it
 
@@ -19,7 +19,7 @@ Anywhere else:
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt -r requirements-speech.txt
 uvicorn app.main:app --port 8000
 ```
 
@@ -30,9 +30,15 @@ Then open http://localhost:8000. Matches are kept in memory and forgotten when i
 | Source | What it needs |
 |---|---|
 | **Paste transcript** | Nothing. On YouTube, choose *Show transcript*, copy it, and paste it with the video link. `.srt` and `.vtt` text also works. |
-| **Video** | Best with a Gemini key ([get one](https://aistudio.google.com/apikey)): on Windows run `setx GEMINI_API_KEY "your key"`, then start `run.bat` again. Gemini listens to the video, which must be public. `GEMINI_MODEL` changes the model (default `gemini-3.8-flash`). Without a key it asks YouTube for the transcript, which YouTube refused on the one real try (2 January 2027). Transcripts are kept in `transcripts/`, so a video is read once. |
+| **Video: Play and listen** | Chrome or Edge on a computer. The match plays on the page and Whisper, a speech model, turns the commentary into text **on your computer**. No key, and the sound is not sent anywhere. Share this tab with its sound when asked. |
+| **Video: Read without playing** | With `GEMINI_API_KEY` set, Google's Gemini listens to the public video (`GEMINI_MODEL` changes the model). Otherwise it asks YouTube for the transcript, which YouTube refused on the one real try (2 January 2027). Transcripts are kept in `transcripts/`, so a video is read once. |
 | **Match report** | A link on nplnsw.com.au or footballnsw.com.au. `NPL_REPORT_HOSTS` allows more sites. |
-| **Live** | Chrome 133 or newer on a computer, to listen to a tab. The microphone or typed lines also work. Chrome sends the sound to Google to turn it into text. |
+| **Live** | Chrome or Edge on a computer. Listens to another tab or the microphone with the same speech model. Typed lines also work. |
+
+The speech model (`small.en`, about 500 MB) is downloaded once from huggingface.co, the first time you listen. After that it
+works without that site. If your computer cannot keep up, the page shows how far behind it is and nothing is lost; set
+`WHISPER_MODEL=base.en` for a faster, less accurate model. What was heard is saved as text in `transcripts/heard-*.txt`,
+which can be pasted into *Paste transcript* later. `python scripts/speech_speed.py file.wav` measures the speed.
 
 Without a key, fetching the transcript uses `youtube-transcript-api`, which is not an official YouTube service, and YouTube's
 terms restrict automated access. If YouTube refuses, the page says so and does not try again another way.
@@ -62,8 +68,7 @@ What has been checked:
 - The SofaScore reading rules were tried on the owner's 515 matches. In 458 of the 471 with incidents and a
   score, the goals listed matched the score. Most of the others looked like penalty shoot-outs or incomplete records,
   and the page says when goals are missing from a record.
-- Gemini's timed, 20-minute-window reading and Chrome's speech recognition have only been tested with
-  stand-ins, not the real services.
+- Gemini's timed, 20-minute-window reading has only been tested with a stand-in, not the real service.
 
 The detection is a set of hand-written rules, so unusual phrasing will be missed. Moments the rules are not
 confident about are marked *unsure*. Run the official check on a few matches to see how it does.
@@ -119,6 +124,7 @@ app/
   main.py           The API
   commentary.py     Timed commentary lines, and the parser for every transcript format
   transcript.py     Gets a video's commentary from YouTube's transcript, or through Gemini
+  speech.py         Turns sound into text on this computer
   match_report.py   Reads match reports from league websites
   patterns.py       The detection rules, and merging and correcting moments over a whole match
   entities.py       Team and player names
