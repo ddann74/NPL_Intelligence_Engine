@@ -23,6 +23,8 @@ class SpeechError(Exception):
 
 
 Word = tuple[float, float, str]  # start, end, text with its leading space
+# What Whisper writes over noise, learnt from YouTube videos.
+FILLER = {"we ll be right back", "thank you for watching", "thanks for watching", "please subscribe"}
 OPENING = "Football commentary."
 MOST_NAMES = 40  # a longer list slows the model and crowds out what it hears
 LONGEST_SILENCE = 2.5  # seconds of talking without a word before it is listened to again
@@ -61,7 +63,8 @@ def _believable(segment, prompt: str) -> bool:
     they are shared by everything in one piece of sound, so either alone throws away real commentary.
     """
     invented = segment.no_speech_prob > 0.6 and segment.avg_logprob < -0.7
-    return bool(_words(segment.text)) and not invented and not _reads_back(segment.text, prompt)
+    words = _words(segment.text)
+    return bool(words) and words not in FILLER and not invented and not _reads_back(segment.text, prompt)
 
 
 def _unheard(speech: list[tuple[float, float]], words: list[Word]) -> bool:

@@ -7,6 +7,7 @@ Nothing leaves the computer. The commentary is saved in transcripts/heard-<file 
 so stopping early loses nothing, and that text can be opened with Paste transcript on the page.
 --event or --url finds the match in the SofaScore folder: its names help the listening, and its
 goals, cards, substitutions and penalties are compared with what was heard.
+Give a saved transcript (.txt) instead of a video to look for the moments again without listening.
 """
 
 import argparse
@@ -18,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import av  # noqa: E402
 import numpy as np  # noqa: E402
 
-from app.commentary import Cue, format_time, youtube_video_id  # noqa: E402
+from app.commentary import Cue, format_time, parse_transcript, youtube_video_id  # noqa: E402
 from app.main import Match, _describe  # noqa: E402
 from app.entities import Roster  # noqa: E402
 from app.official import compare, find_event_id, load_sofascore, sofascore_folder  # noqa: E402
@@ -85,24 +86,7 @@ def official(args) -> tuple[str | None, object]:
     return video_id, record
 
 
-def main() -> None:
-    ask = argparse.ArgumentParser()
-    ask.add_argument("file")
-    ask.add_argument("--event")
-    ask.add_argument("--url")
-    ask.add_argument("--start", type=seconds, default=0.0)
-    ask.add_argument("--minutes", type=float, default=1000)
-    ask.add_argument("--kickoff", type=seconds, help="where kick-off is in this file")
-    ask.add_argument("--second-half", type=seconds, help="where the second half starts in this file")
-    args = ask.parse_args()
-
-    video_id, record = official(args)
-    if record and args.kickoff is not None:
-        record.kickoff_s, record.kickoff_estimated = args.kickoff, False
-    if record and args.second_half is not None:
-        record.second_half_s = args.second_half
-    roster = record.roster() if record else Roster()
-
+def listen(args, roster: Roster) -> list[Cue]:
     model = Transcriber()
     print("Loading the speech model...", flush=True)
     model._load()
@@ -126,10 +110,35 @@ def main() -> None:
                       f"{done / (time.perf_counter() - began):.1f}x live speed   ", end="", flush=True)
         except KeyboardInterrupt:
             print("\nStopped early.")
+    print(f"\n{len(cues)} lines saved in {saved}")
+    return cues
 
+
+def main() -> None:
+    ask = argparse.ArgumentParser()
+    ask.add_argument("file")
+    ask.add_argument("--event")
+    ask.add_argument("--url")
+    ask.add_argument("--start", type=seconds, default=0.0)
+    ask.add_argument("--minutes", type=float, default=1000)
+    ask.add_argument("--kickoff", type=seconds, help="where kick-off is in this file")
+    ask.add_argument("--second-half", type=seconds, help="where the second half starts in this file")
+    args = ask.parse_args()
+
+    video_id, record = official(args)
+    if record and args.kickoff is not None:
+        record.kickoff_s, record.kickoff_estimated = args.kickoff, False
+    if record and args.second_half is not None:
+        record.second_half_s = args.second_half
+    roster = record.roster() if record else Roster()
+
+    if args.file.lower().endswith(".txt"):
+        cues = parse_transcript(Path(args.file).read_text(encoding="utf-8"))
+    else:
+        cues = listen(args, roster)
     match = Match(args.url or "", "transcript", cues, video_id, roster, record)
     _describe(match)
-    print(f"\n{len(cues)} lines saved in {saved}\n\nKey moments")
+    print("\nKey moments")
     for m in match.moments:
         print(f"  {m['timestamp']:>8}  {m['event_type']:<16} {m['team'] or '':<24} {m['description']}")
     if record:

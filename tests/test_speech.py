@@ -93,7 +93,7 @@ def whisper(*answers, speech=()):
 def test_invented_words_are_dropped():
     pytest.importorskip("numpy")
     t = whisper([
-        segment("Krslovic shoots."), segment("Thank you.", silent=0.9, sure=-0.9, start=2), segment("//", start=3), segment("Football commentary.", start=3),
+        segment("Krslovic shoots."), segment("Thank you.", silent=0.9, sure=-0.9, start=2), segment("//", start=3), segment("We'll be right back.", start=3), segment("Football commentary.", start=3),
         segment("He scores!", silent=0.9, start=4), segment("Penalty!", sure=-1.5, start=6),
         segment("Krslovic.", start=8), segment("Sydney United against APIA.", start=9),
     ])

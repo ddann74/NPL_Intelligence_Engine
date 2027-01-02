@@ -25,6 +25,11 @@ from app.patterns import classify, detect
     "We're into injury time",
     "APIA are a goal down and pushing for an equaliser",
     "The scores are level",
+    # From the first real match listened to, with the names changed
+    "The loss from Payne, which resulted in that goal for Smith",
+    "Sends it wide.",
+    "Looks to the corner and found it.",
+    "Just turned away by Wollongong, but they've got those crosses",
 ])
 def test_nothing_happened(line):
     assert classify(line) == []
@@ -87,3 +92,28 @@ def test_caption_lines_cut_mid_sentence_are_read_together():
     assert events("10:00 and that is going to be a goal\n10:03 kick for APIA") == []
     assert events("10:00 he's been shown a yellow\n10:02 card by the referee") == [("yellow_card", 600)]
     assert events("10:00 he puts that one into the top corner\n10:03 but it is saved") == [("save", 603)]
+
+
+def goals(text):
+    return [(m.event_type, int(m.start)) for m in detect(parse_transcript(text)) if m.event_type == "goal"]
+
+
+def test_a_new_score_shows_a_goal_that_was_not_understood():
+    assert goals("[38:44] Smith was right on the spot\n[38:55] 1-0.\n[39:14] Great finish in the end") == [("goal", 2335)]
+    assert goals("[10:00] Still 1-0 here\n[30:00] So that is two nil to the visitors") == [("goal", 1800)]
+
+
+def test_a_look_back_does_not_hide_the_next_goal():
+    text = "[47:11] The loss which resulted in that goal for Smith\n[47:38] In the back of the net\n[47:54] 2-0 after 27 minutes"
+    assert goals(text) == [("goal", 2858)]
+
+
+@pytest.mark.parametrize("line", [
+    "1-0 after 50 minutes of play", "They play a lovely one-two", "They line up 4-3-3", "It was 1-0 last week", "He is one on one",
+])
+def test_a_score_alone_is_not_a_goal(line):
+    assert goals(f"[10:00] {line}") == []
+
+
+def test_the_same_score_said_again_is_not_a_goal():
+    assert goals("[10:00] He scores!\n[11:30] 1-0\n[30:00] 1-0 the score\n[45:00] Nil one for the home side") == [("goal", 600)]

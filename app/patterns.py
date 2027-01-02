@@ -35,6 +35,7 @@ _NOT_EVENTS = _rx(
     r"\b(?:a|an|one|two|three|four|five|\d+)[- ]goals? (?:up|down|behind|ahead|clear|from|away|in (?:his|her|their|the|\w+ (?:games|matches)))\b",
     r"\b(?:no|without|any|more|many|few|enough|of) goals\b",
     r"\bno goals?,? (?:yet|so far|as yet)\b|\bstill no goals?\b|\bnext goal\b|\bgoals? (?:for|and) against\b",
+    r"\b(?:result(?:s|ed|ing) in|led to|leading to|since|after|before|from|of) (?:that|the|their|his|her) (?:\w+ )?goal\b(?!!)",
     r"\bthe scores?\b|\bscores? (?:is|are|line|lines|level|remains?|stays?|stands?|still)\b",
     r"\bin (?:the |all |their )*yellow\b(?! card)",
     r"\byellow (?:and (?:white|blue|black|green|red|gold|navy|maroon)|kits?|shirts?|strip|jerseys?|shorts|socks|team|side)\b",
@@ -68,6 +69,12 @@ _HYPOTHETICAL = re.compile(
     re.I,
 )
 _DECISIONS = {"yellow_card", "red_card", "penalty"}
+
+# "Sends it wide" is a pass to the wing unless a shot is being described.
+_PLAYED_WIDE = _rx(r"\b(?:sends|sent|sending|puts|put|goes|going|went) (?:it |the ball )?wide\b(?! of)")
+_SHOOTING = _rx(r"\b(?:shoots?|shots?|header|heads|headed|effort|strikes?|volley\w*|chance|free[- ]kick|penalty|keeper|goal)\b")
+# "Looks to the corner and finds it" is the corner of the net, or of the pitch.
+_A_PLACE = re.compile(r"\b(?:to|towards?|into|in|find(?:s|ing)?|found|pick(?:s|ed)? out) $", re.I)
 
 _HISTORY = _rx(
     r"\blast (?:week|weekend|season|year|month|round|time|game|match|start|outing)\b",
@@ -172,7 +179,8 @@ _SIMPLE: dict[str, re.Pattern] = {
     ),
     "save": _rx(
         r"\bsav(?:e|es|ed)\b", r"\bparr(?:y|ies|ied)\b", r"\bkept out\b|\bkeeps? it out\b",
-        r"\b(?:tip|push|palm|turn|punche?)(?:s|ed|ped)? (?:it |the ball |that )?(?:over|wide|round|around|away|behind|past the post)\b",
+        r"\b(?:tip|push|palm|punche?)(?:s|ed|ped)? (?:it |the ball |that )?(?:over|wide|round|around|away|behind|past the post)\b",
+        r"\bturn(?:s|ed) (?:it |the ball |that )?(?:over the bar|(?:a?round|past) the post|away by the (?:goal)?keeper)\b",
         r"\b(?:goal)?keeper (?:holds|gathers|claims|catches|smothers|gets down|makes|denies|is equal)\b",
         r"\bden(?:ies|ied) by the (?:goal)?keeper\b",
     ),
@@ -218,10 +226,12 @@ def score(text: str) -> dict[str, float]:
 
     disallowed = bool(_DISALLOWED.search(text)) and not re.search(r"\bno goals?,? (?:yet|so far)|still no goal", text, re.I)
     clean = _NOT_EVENTS.sub(" ~ ", text)
+    if not _SHOOTING.search(clean):
+        clean = _PLAYED_WIDE.sub(" ~ ", clean)
     past = bool(_HISTORY.search(text))
 
     for event, pattern in _SIMPLE.items():
-        if _first(pattern, clean, _HYPOTHETICAL if event in _DECISIONS else None):
+        if _first(pattern, clean, _HYPOTHETICAL if event in _DECISIONS else _A_PLACE if event == "corner" else None):
             found[event] = SURE
     if past:
         # "He was sent off last week" is background. "Scores his tenth of the season" is not.
@@ -269,6 +279,7 @@ _MERGE_SECONDS = {
 _MERGE_DEFAULT = 12
 _MERGE_LIMIT = 120  # a moment never stretches further than this
 _CANCEL_SECONDS = 25
+_SCORE_SECONDS = 120  # the new score is often only read out after the replays
 _FLAG_SECONDS = 8
 _JOIN_SECONDS = 10
 
@@ -283,6 +294,35 @@ class Moment:
     minute: float | None = None
     mentions: int = 1
     last: float | None = field(default=None, repr=False)
+
+
+_NUMBERS = {"nil": 0, "zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7}
+_NUMBER = r"\d|" + "|".join(_NUMBERS)
+_SCORELINE = re.compile(rf"(?<![\w:-])({_NUMBER})(?: ?[-–] ?| to | )({_NUMBER}|all)(?![\w:]|-\d)", re.I)
+
+
+def _scoreline(text: str) -> tuple[int, int] | None:
+    """The score, if the line states one. "A one-two" is a pass, so words need a nil or an all."""
+    if _HISTORY.search(text):
+        return None
+    for m in _SCORELINE.finditer(text):
+        a, b = m[1].lower(), m[2].lower()
+        if a.isdigit() != b.isdigit() and b != "all":
+            continue
+        if a.isdigit() and b.isdigit() and not re.search("[-–]", m[0]):
+            continue
+        if not a.isdigit() and not {a, b} & {"nil", "zero", "all"}:
+            continue
+        first = _NUMBERS.get(a, int(a) if a.isdigit() else 0)
+        return first, first if b == "all" else _NUMBERS.get(b, int(b) if b.isdigit() else 0)
+    return None
+
+
+def _one_more(old: tuple[int, int] | None, new: tuple[int, int], text: str) -> bool:
+    """Does this score mean a goal since the last one? Commentators give the two sides in either order."""
+    if old is None:  # a clip can start at 1-0, so only a bare "One nil!" counts
+        return sum(new) == 1 and len(re.findall(r"\w+", text)) <= 3
+    return any(sorted(new) == sorted(more) for more in ((old[0] + 1, old[1]), (old[0], old[1] + 1)))
 
 
 def _joined(a: Cue, b: Cue) -> bool:
@@ -315,8 +355,17 @@ def detect(cues: list[Cue]) -> list[Moment]:
     """Moments in a whole commentary, in order."""
     moments: list[Moment] = []
     open_moments: dict[str, Moment] = {}
+    told: tuple[int, int] | None = None
 
     for i, (cue, scores) in enumerate(zip(cues, _score_cues(cues))):
+        stated = _scoreline(cue.text) if cue.start is not None else None
+        if stated:
+            # A new score right after a goal is that goal. With no goal heard, it is how we know of one.
+            if _one_more(told, stated, cue.text) and not scores.keys() & {"goal", "own_goal", "disallowed_goal"}:
+                heard = [m.last for m in moments if m.event_type in ("goal", "own_goal") and m.last is not None]
+                if not heard or cue.start - heard[-1] > _SCORE_SECONDS:
+                    scores = {**scores, "goal": LIKELY}
+            told = stated
         goal = open_moments.get("goal")
         since_goal = (
             cue.start - goal.last if goal and cue.start is not None and goal.last is not None else None
