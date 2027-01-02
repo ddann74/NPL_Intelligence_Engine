@@ -40,6 +40,10 @@ works without that site. If your computer cannot keep up, the page shows how far
 `WHISPER_MODEL=base.en` for a faster, less accurate model. What was heard is saved as text in `transcripts/heard-*.txt`,
 which can be pasted into *Paste transcript* later. `python scripts/speech_speed.py file.wav` measures the speed.
 
+A match **saved as a video file** does not need playing: `python scripts/listen_to_video.py match.mp4` listens to it, saves the
+transcript and lists the moments. Add `--event` with a SofaScore match id, or `--url` with its YouTube link, to compare with
+the official record.
+
 Fetching the transcript uses `youtube-transcript-api`, which is not an official YouTube service, and YouTube's
 terms restrict automated access. If YouTube refuses, YouTube is not asked again
 another way, and the page offers listening or pasting.
