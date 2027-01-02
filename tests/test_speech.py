@@ -81,11 +81,12 @@ def test_invented_words_are_dropped():
     t = Transcriber()
     t.state = "ready"
     t._model = SimpleNamespace(transcribe=lambda audio, **_: (iter([
-        segment(" Krslovic shoots"), segment("Thank you.", silent=0.9), segment("mumble", sure=-1.5),
+        segment(" Krslovic shoots"), segment("Thank you.", silent=0.9, sure=-0.9), segment("//"),
+        segment("He scores!", silent=0.9), segment("Penalty!", sure=-1.5),
         segment("Krslovic."), segment("Sydney United against APIA."),
     ]), None))
     roster = Roster(teams=["Sydney United", "APIA"], players={"Michael Krslovic": "Sydney United"})
-    assert [s.text for s in t.transcribe(b"\0\0" * 100, roster)] == ["Krslovic shoots", "Krslovic."]
+    assert [s.text for s in t.transcribe(b"\0\0" * 100, roster)] == ["Krslovic shoots", "He scores!", "Penalty!", "Krslovic."]
 
 
 def test_a_missing_model_is_explained(monkeypatch):

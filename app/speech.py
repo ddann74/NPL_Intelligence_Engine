@@ -49,6 +49,15 @@ def _reads_back(text: str, prompt: str) -> bool:
     return words.count(" ") >= 2 and words in _words(prompt)
 
 
+def _believable(segment, prompt: str) -> bool:
+    """
+    Crowd noise alone can make Whisper invent words or read its prompt back. Both scores must be poor:
+    they are shared by everything in one piece of sound, so either alone throws away real commentary.
+    """
+    invented = segment.no_speech_prob > 0.6 and segment.avg_logprob < -0.7
+    return bool(_words(segment.text)) and not invented and not _reads_back(segment.text, prompt)
+
+
 class Transcriber:
     """Loads the model once, in the background, and then takes one piece of sound at a time."""
 
@@ -123,12 +132,14 @@ class Transcriber:
         with self._running:
             segments, _ = self._model.transcribe(
                 audio, language="en", beam_size=2, initial_prompt=prompt, vad_filter=True,
-                condition_on_previous_text=False, temperature=[0.0, 0.4],
+                condition_on_previous_text=False, temperature=[0.0, 0.2, 0.4],
             )
             heard = list(segments)
-        return [
-            Spoken(s.start, s.text.strip()) for s in heard
-            # Crowd noise alone can make Whisper invent words or read its prompt back.
-            if s.text.strip() and s.no_speech_prob < 0.6 and s.avg_logprob > -1.0
-            and not _reads_back(s.text, prompt)
-        ]
+        kept = []
+        for s in heard:
+            use = _believable(s, prompt)
+            log.debug("%s %.1f no speech %.2f, sureness %.2f: %s",
+                      "kept" if use else "DROPPED", s.start, s.no_speech_prob, s.avg_logprob, s.text.strip())
+            if use:
+                kept.append(Spoken(s.start, s.text.strip()))
+        return kept
