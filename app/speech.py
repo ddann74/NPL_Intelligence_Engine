@@ -22,6 +22,10 @@ class SpeechError(Exception):
     """Speech to text is not available. The message is shown to the user."""
 
 
+Word = tuple[float, float, str]  # start, end, text with its leading space
+LONGEST_SILENCE = 2.5  # seconds of talking without a word before it is listened to again
+
+
 @dataclass
 class Spoken:
     start: float  # seconds into the audio
@@ -56,6 +60,35 @@ def _believable(segment, prompt: str) -> bool:
     """
     invented = segment.no_speech_prob > 0.6 and segment.avg_logprob < -0.7
     return bool(_words(segment.text)) and not invented and not _reads_back(segment.text, prompt)
+
+
+def _unheard(speech: list[tuple[float, float]], words: list[Word]) -> list[tuple[float, float]]:
+    """Stretches of talking that no word covers."""
+    missing = []
+    for start, end in speech:
+        at = start
+        for a, b, _ in sorted(words):
+            if b <= at or a >= end:
+                continue
+            if a - at > LONGEST_SILENCE:
+                missing.append((at, a))
+            at = max(at, b)
+        if end - at > LONGEST_SILENCE:
+            missing.append((at, end))
+    return missing
+
+
+def _sentences(words: list[Word]) -> list[Spoken]:
+    """One line for each sentence, timed from its first word, so each moment gets its own time."""
+    lines: list[Spoken] = []
+    ended = True
+    for start, _, text in words:
+        if ended:
+            lines.append(Spoken(start, text.strip()))
+        else:
+            lines[-1].text += text
+        ended = text.rstrip().endswith((".", "!", "?"))
+    return lines
 
 
 class Transcriber:
@@ -128,18 +161,32 @@ class Transcriber:
         import numpy as np
 
         audio = np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768
-        prompt = _prompt(roster)
         with self._running:
-            segments, _ = self._model.transcribe(
-                audio, language="en", beam_size=2, initial_prompt=prompt, vad_filter=True,
-                condition_on_previous_text=False, temperature=[0.0, 0.2, 0.4],
-            )
-            heard = list(segments)
-        kept = []
-        for s in heard:
+            words = self._listen(audio, _prompt(roster))
+            # Whisper sometimes skips a passage and carries on as if it was never said. Speech with
+            # no words against it is listened to again by itself, and that can bring the passage back.
+            for start, end in _unheard(self._speech(audio), words):
+                log.debug("listening again to %.1f-%.1f", start, end)
+                again = self._listen(audio[int(start * SAMPLE_RATE):int(end * SAMPLE_RATE)], "")
+                words += [(a + start, b + start, text) for a, b, text in again]
+        return _sentences(sorted(words))
+
+    def _speech(self, audio) -> list[tuple[float, float]]:
+        """The parts of the sound where someone is talking."""
+        from faster_whisper.vad import get_speech_timestamps
+
+        return [(s["start"] / SAMPLE_RATE, s["end"] / SAMPLE_RATE) for s in get_speech_timestamps(audio)]
+
+    def _listen(self, audio, prompt: str) -> list[Word]:
+        segments, _ = self._model.transcribe(
+            audio, language="en", beam_size=2, initial_prompt=prompt or None, vad_filter=True,
+            condition_on_previous_text=False, temperature=[0.0, 0.2, 0.4], word_timestamps=True,
+        )
+        words = []
+        for s in segments:
             use = _believable(s, prompt)
             log.debug("%s %.1f no speech %.2f, sureness %.2f: %s",
                       "kept" if use else "DROPPED", s.start, s.no_speech_prob, s.avg_logprob, s.text.strip())
             if use:
-                kept.append(Spoken(s.start, s.text.strip()))
-        return kept
+                words += [(float(w.start), float(w.end), w.word) for w in s.words]
+        return words

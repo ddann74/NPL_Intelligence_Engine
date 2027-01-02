@@ -34,14 +34,16 @@ def main() -> None:
         t.model_name = name
         began = time.perf_counter()
         t._load()
-        loaded = time.perf_counter()
         if t.state != "ready":
             sys.exit(t.error)
-        for i in range(0, len(sound), PIECE):
-            t.transcribe(sound[i:i + PIECE], ROSTER)
-        took = time.perf_counter() - loaded
-        print(f"{name} on {t.device}: loaded in {loaded - began:.1f} s, "
-              f"{length:.0f} s of sound in {took:.1f} s ({length / took:.1f}x)")
+        print(f"{name} on {t.device}: loaded in {time.perf_counter() - began:.1f} s")
+        for label, roster in (("with names", ROSTER), ("without names", Roster())):
+            began = time.perf_counter()
+            for i in range(0, len(sound), PIECE):
+                for s in t.transcribe(sound[i:i + PIECE], roster):
+                    print(f"{i / 2 / SAMPLE_RATE + s.start:7.1f}  {s.text}", flush=True)
+            took = time.perf_counter() - began
+            print(f"{label}: {length:.0f} s of sound in {took:.1f} s ({length / took:.1f}x)")
 
 
 if __name__ == "__main__":

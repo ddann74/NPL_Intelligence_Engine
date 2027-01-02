@@ -75,18 +75,44 @@ def test_bad_sound_is_refused(listener):
     assert hear(match_id, seconds=0).json()["detail"] == "not ready"
 
 
-def test_invented_words_are_dropped():
-    pytest.importorskip("numpy")
-    segment = lambda text, silent=0.1, sure=-0.3: SimpleNamespace(start=1.0, text=text, no_speech_prob=silent, avg_logprob=sure)  # noqa: E731
+def segment(text, silent=0.1, sure=-0.3, start=0.0):
+    """Half a second for each word."""
+    words = [SimpleNamespace(start=start + i / 2, end=start + (i + 1) / 2, word=" " + w) for i, w in enumerate(text.split())]
+    return SimpleNamespace(start=start, text=text, words=words, no_speech_prob=silent, avg_logprob=sure)
+
+
+def whisper(*answers, speech=()):
     t = Transcriber()
     t.state = "ready"
-    t._model = SimpleNamespace(transcribe=lambda audio, **_: (iter([
-        segment(" Krslovic shoots"), segment("Thank you.", silent=0.9, sure=-0.9), segment("//"),
-        segment("He scores!", silent=0.9), segment("Penalty!", sure=-1.5),
-        segment("Krslovic."), segment("Sydney United against APIA."),
-    ]), None))
+    left = list(answers)
+    t._model = SimpleNamespace(transcribe=lambda audio, **_: (iter(left.pop(0)), None))
+    t._speech = lambda audio: list(speech)
+    return t
+
+
+def test_invented_words_are_dropped():
+    pytest.importorskip("numpy")
+    t = whisper([
+        segment("Krslovic shoots."), segment("Thank you.", silent=0.9, sure=-0.9, start=2), segment("//", start=3),
+        segment("He scores!", silent=0.9, start=4), segment("Penalty!", sure=-1.5, start=6),
+        segment("Krslovic.", start=8), segment("Sydney United against APIA.", start=9),
+    ])
     roster = Roster(teams=["Sydney United", "APIA"], players={"Michael Krslovic": "Sydney United"})
-    assert [s.text for s in t.transcribe(b"\0\0" * 100, roster)] == ["Krslovic shoots", "He scores!", "Penalty!", "Krslovic."]
+    assert [s.text for s in t.transcribe(b"\0\0" * 100, roster)] == ["Krslovic shoots.", "He scores!", "Penalty!", "Krslovic."]
+
+
+def test_each_sentence_gets_its_own_time():
+    pytest.importorskip("numpy")
+    t = whisper([segment("And he scores. What a goal. Yellow card for"), segment("Jones.", start=4.5)])
+    assert t.transcribe(b"\0\0" * 100, Roster()) == [
+        Spoken(0, "And he scores."), Spoken(1.5, "What a goal."), Spoken(3, "Yellow card for Jones."),
+    ]
+
+
+def test_a_skipped_passage_is_listened_to_again():
+    pytest.importorskip("numpy")
+    t = whisper([segment("What a goal.", start=10)], [segment("He scores!", start=5)], speech=[(1.0, 11.5)])
+    assert t.transcribe(b"\0\0" * 16_000 * 12, Roster()) == [Spoken(6, "He scores!"), Spoken(10, "What a goal.")]
 
 
 def test_a_missing_model_is_explained(monkeypatch):
