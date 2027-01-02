@@ -46,6 +46,9 @@ class ParsedMinute:
 
 _EXPLICIT_STOPPAGE_RE = re.compile(r"(\d+)\s*\+\s*(\d+)")
 _EXPLICIT_MINUTE_RE = re.compile(r"\b(\d{1,3})(?:st|nd|rd|th)?\s*minute\b", re.I)
+# "scored in the 20th when..." and "(Krslovic 17')", both common in NPL NSW reports.
+_BARE_ORDINAL_RE = re.compile(r"\bin the (\d{1,3})(?:st|nd|rd|th)(?=\s*(?:[.,;]|when\b|after\b|through\b|as\b|with\b|from\b|$))", re.I)
+_APOSTROPHE_RE = re.compile(r"\b(\d{1,3})['’′](?!\w)")
 _STOPPAGE_WORD_RE = re.compile(r"\b(stoppage time|injury time|added time)\b", re.I)
 _FIRST_HALF_RE = re.compile(r"\b(first half|1st half)\b", re.I)
 _SECOND_HALF_RE = re.compile(r"\b(second half|2nd half)\b", re.I)
@@ -88,7 +91,7 @@ def extract_minute(text: str) -> ParsedMinute | None:
         return ParsedMinute(minute=float(m.group(1)) + float(m.group(2)), confidence="exact")
 
     # "12th minute" / "65 minute" - a real number stated outright.
-    m = _EXPLICIT_MINUTE_RE.search(text)
+    m = _EXPLICIT_MINUTE_RE.search(text) or _BARE_ORDINAL_RE.search(text) or _APOSTROPHE_RE.search(text)
     if m:
         return ParsedMinute(minute=float(m.group(1)), confidence="exact")
 

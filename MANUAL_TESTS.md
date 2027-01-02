@@ -1,3 +1,6 @@
+> **Out of date.** These steps describe the first version of the page. `node scripts/verify_frontend.js`
+> now checks the current one in a real browser.
+
 # Manual Tests — index.html
 
 Earlier sandbox note (2026-08-02, first attempt): Playwright/Selenium smoke tests were

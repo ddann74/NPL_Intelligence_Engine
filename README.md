@@ -1,84 +1,86 @@
 # NPL NSW Intelligence Engine
 
-Extracts key moments (goals, cards, substitutions, penalties, own goals) from NPL NSW match
-commentary and serves them through a small REST API and a single-page web UI.
+Finds the key moments in NPL NSW match commentary and opens the video at each one.
 
-**Status: early, honestly-verified MVP.** This repo was built by a Ralph-loop agent working
-from `PRD.md`, which itself exists because the original project report made a lot of
-unverified claims ("100% complete," "0 bugs," "98.8% quality score") with no linked
-evidence. Every checked-off item in `ralph/TASKS.md` has a real test, script run, or scan
-behind it — see `ralph/PROGRESS.log` for the full history, including bugs found and fixed
-along the way.
+- **Moments:** goals, own goals, disallowed goals, penalties, cards, substitutions, shots, saves, near
+  misses, corners, free kicks, offsides and injuries. Each kind can be switched on or off.
+- **Filters:** by team, by player, or every line that names a player.
+- **Click to watch:** each moment opens the video a few seconds early.
+- **Commentator analysis:** who is named most, praise against criticism, and the most excited minutes.
+- **Official check:** compares goals, cards, substitutions and penalties with your SofaScore files or an
+  NPL NSW match report, and lists what was missed or is not on record.
+- **Live:** turns a match's sound into text on your computer and filters it while the match is played.
 
-**What's real right now:** the API, the detection patterns (regex-based), the frontend, CI
-config, a security scan, CORS, and a second key-moment source — published match reports —
-alongside the video-commentary transcript source. **What's still a stand-in:** transcript
-fetching (`app/transcript.py`'s `SampleTranscriptFetcher` always returns the same 2 lines —
-there's no real YouTube/MCP integration yet), and `HttpMatchReportFetcher`
-(`app/match_report.py`) has never fetched a real page — this sandbox's network egress blocks
-arbitrary external sites (confirmed directly against the real NPL NSW site,
-mens.nplnsw.com.au — see `ralph/TASKS.md` section 7), the same restriction already
-documented for YouTube. See `ralph/TASKS.md` for exactly what's left.
+## Start it
 
-## Requirements
-
-- Python 3.10+ (uses `list[str]` type hints and `X | None` unions)
-- pip
-
-## Install
+On Windows, install [Python](https://www.python.org/downloads/) 3.10 or newer and double-click `run.bat`.
+Anywhere else:
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt -r requirements-speech.txt
+uvicorn app.main:app --port 8000
 ```
 
-## Run the API
+Then open http://localhost:8000. Matches are kept in memory and forgotten when it stops.
 
-```bash
-uvicorn app.main:app --reload --port 8000
-```
+## Where the commentary comes from
 
-Check it's up:
-```bash
-curl http://localhost:8000/health
-# {"status":"healthy","timestamp":"...","version":"0.1.0-dev"}
-```
+| Source | What it needs |
+|---|---|
+| **Video: Find key moments** | Nothing. Reads the video's own transcript, the quickest way when it has one. YouTube refused it on the one real try (2 January 2027). If it does and `GEMINI_API_KEY` is set, Google's Gemini listens to the public video instead (`GEMINI_MODEL` changes the model). Transcripts are kept in `transcripts/`, so a video is read once. |
+| **Paste transcript** | Nothing. The dependable way to use YouTube's transcript: choose *Show transcript*, copy it, and paste it with the video link. `.srt` and `.vtt` text also works. |
+| **Video: Play and listen** | For a video without a transcript. Chrome or Edge on a computer. The match plays on the page and Whisper, a speech model, turns the commentary into text **on your computer**. No key, and the sound is not sent anywhere. Share this tab with its sound when asked. |
+| **Match report** | A link on nplnsw.com.au or footballnsw.com.au. `NPL_REPORT_HOSTS` allows more sites. |
+| **Live** | Chrome or Edge on a computer. Listens to another tab or the microphone with the same speech model. Typed lines also work. |
 
-## Try the endpoints
+The speech model (`small.en`, about 500 MB) is downloaded once from huggingface.co, the first time you listen. After that it
+works without that site. If your computer cannot keep up, the page shows how far behind it is and nothing is lost; set
+`WHISPER_MODEL=base.en` for a faster, less accurate model. What was heard is saved as text in `transcripts/heard-*.txt`,
+which can be pasted into *Paste transcript* later. `python scripts/speech_speed.py file.wav` measures the speed.
 
-```bash
-# Analyze a match (currently returns fixed sample moments — see "What's still a stand-in" above)
-curl -X POST "http://localhost:8000/analyze_match?url=https://www.youtube.com/watch?v=fBQJzP8Rr4E"
+A match **saved as a video file** does not need playing: `python scripts/listen_to_video.py match.mp4` listens to it, saves the
+transcript and lists the moments. Add `--event` with a SofaScore match id, or `--url` with its YouTube link, to compare with
+the official record.
 
-# Analyze a published match report instead of a video (currently returns fixed sample
-# moments via SampleMatchReportFetcher — see "What's still a stand-in" above)
-curl -X POST "http://localhost:8000/analyze_match_report?url=https://example-club.com/reports/round-14"
+Fetching the transcript uses `youtube-transcript-api`, which is not an official YouTube service, and YouTube's
+terms restrict automated access. If YouTube refuses, YouTube is not asked again
+another way, and the page offers listening or pasting.
 
-# Search stored moments
-curl "http://localhost:8000/search_key_moments?q=goal"
+If no commentary can be read, the page gives an error. It never shows made-up moments. Set `NPL_SAMPLE_MODE=1` to get
+fixed sample lines for development.
 
-# Estimate a video timestamp for each key moment of an already-analyzed match report,
-# given an already-known YouTube video - this endpoint never looks up or verifies the
-# video itself (no YouTube access exists in this build), only estimates from reference
-# points you supply. Full-match mode (interpolates between known minute<->timestamp
-# points, factoring in stoppage time by extending the last segment's own rate forward):
-curl -X POST "http://localhost:8000/anchor_match_report_video?match_id=<id from analyze_match_report>" \
-  -H "Content-Type: application/json" \
-  -d '{"anchors":[{"match_minute":0,"video_timestamp_seconds":15},{"match_minute":45,"video_timestamp_seconds":3330}]}'
+## SofaScore
 
-# Highlights mode instead (matches events to the video's own chapter markers, no
-# interpolation - a highlights reel has no real-time relationship to match-minutes):
-curl -X POST "http://localhost:8000/anchor_match_report_video?match_id=<id>" \
-  -H "Content-Type: application/json" \
-  -d '{"chapter_text":"0:00 Intro\n2:15 GOAL - Payne opens the scoring\n"}'
-```
+The engine reads the CSV files of a `sofascore-scraper` folder next to this one, or wherever `SOFASCORE_DIR`
+points. It only reads them, and sends nothing anywhere. It uses them for:
 
-## Open the frontend
+- the two teams and their players, found from the video link when `videos_user.csv` or `videos.csv` lists it
+- the official goals, cards, substitutions and penalties
+- where kick-off and the second half are in the video (`video_times_*.csv`), which lines up match minutes
+  with the video. You can also type these times on the page.
 
-Open `index.html` directly in a browser (double-click it, or `open index.html` /
-`xdg-open index.html`). It expects the API running at `http://localhost:8000` — start that
-first, or click "Load Sample" to see the UI with static demo data without the API running.
+## How accurate is it?
+
+**Not yet measured on real NPL commentary.** That needs real transcripts with the right answers marked.
+What has been checked:
+
+- `scripts/score_detection.py` scores the rules on 24 invented lines. It shows that they handle the lines
+  they were written for, nothing more.
+- On 1 January 2027 the Match Stats reader was tried on the 82 NPL NSW reports with such a block among the
+  site's latest 120 posts. The goals it read matched the score in 80. The other two reports contradict themselves.
+- The SofaScore reading rules were tried on the owner's 515 matches. In 458 of the 471 with incidents and a
+  score, the goals listed matched the score. Most of the others looked like penalty shoot-outs or incomplete records,
+  and the page says when goals are missing from a record.
+- Gemini's timed, 20-minute-window reading has only been tested with a stand-in, not the real service.
+
+The detection is a set of hand-written rules, so unusual phrasing will be missed. Moments the rules are not
+confident about are marked *unsure*. Run the official check on a few matches to see how it does.
+
+## API
+
+Interactive documentation is at http://localhost:8000/docs while it runs.
 
 ## Run the tests
 
@@ -100,7 +102,7 @@ accuracy."
 
 ```bash
 # in one terminal
-uvicorn app.main:app --port 8000
+NPL_SAMPLE_MODE=1 uvicorn app.main:app --port 8000
 # in another, get the PID from the first terminal's process list (or `pgrep -f uvicorn`)
 python scripts/bench.py --base-url http://localhost:8000 --requests 20 --pid <server_pid>
 ```
@@ -112,44 +114,35 @@ pip install bandit
 bandit -r app/
 ```
 
+## Check the page in a browser
+
+```bash
+node scripts/verify_frontend.js   # needs Node with Playwright
+```
+
 ## Project layout
 
 ```
+index.html          The page, served at /
+run.bat             Starts everything on Windows
 app/
-  main.py         FastAPI app: /health, /analyze_match, /analyze_match_report,
-                  /anchor_match_report_video, /search_key_moments
-  patterns.py     Regex-based event detection (goal, card, sub, penalty, own_goal)
-  transcript.py   Pluggable transcript-fetcher interface (currently sample-data only)
-  match_report.py Pluggable match-report-fetcher interface — same TranscriptFetcher
-                  contract as transcript.py, so classify() works unmodified on either
-                  source. HttpMatchReportFetcher does a real HTTP GET + HTML-to-text
-                  extraction (untested against a real site — see above); SampleMatchReportFetcher
-                  is the wired-in default for the same reason SampleTranscriptFetcher is.
-  match_time.py   Parses a match-clock minute out of one report line (exact or a
-                  disclosed best-guess estimate for vague phrasing) — no video access.
-  video_anchor.py Maps a match-minute to a video timestamp from caller-supplied
-                  reference points (interpolation for a full match, chapter-marker
-                  matching for a highlights reel) — this app has no way to determine
-                  those points itself, see the module's own doc comment.
-tests/            pytest suite — run before trusting any change
-fixtures/         Synthetic labeled data for scoring detection accuracy
-scripts/
-  score_detection.py   Precision/recall/F1 per event type
-  bench.py             Latency + memory benchmark against a running server
-bench_results/    JSON output from the scripts above — evidence, not assertions
-ralph/            The Ralph-loop spec, task backlog, and iteration log used to build this
-PRD.md            Requirements + acceptance criteria (the actual definition of "done")
-COST.md           Honest cost accounting (spoiler: $0 today, since paid integrations
-                  aren't wired in yet)
-MANUAL_TESTS.md   Frontend checks that need a real browser, not yet run in this repo's
-                  build environment
+  main.py           The API
+  commentary.py     Timed commentary lines, and the parser for every transcript format
+  transcript.py     Gets a video's commentary from YouTube's transcript, or through Gemini
+  speech.py         Turns sound into text on this computer
+  match_report.py   Reads match reports from league websites
+  patterns.py       The detection rules, and merging and correcting moments over a whole match
+  entities.py       Team and player names
+  analysis.py       Mentions, tone and excitement
+  official.py       SofaScore files, Match Stats blocks, and the comparison
+  match_time.py     Finds the match minute in a sentence of a report
+  video_anchor.py   Estimates video positions for a report from known reference points
+tests/              pytest suite
+fixtures/           Invented labelled lines for scripts/score_detection.py
+ralph/, PRD.md, HANDOFF.md, QUALITY_AUDIT.md, COST.md   History of the first version
 ```
 
-## Contributing / continuing the build
+## Next
 
-See `ralph/README.md` for how the autonomous build loop works, and `ralph/TASKS.md` for
-exactly what's left — most notably, wiring up a real transcript source and a real
-match-report source (`HttpMatchReportFetcher`) instead of the current sample-data
-placeholders for both. Neither has been reachable from this build's own sandbox (YouTube and
-`mens.nplnsw.com.au` are both blocked by its network egress) — the first real test of either
-is running this app somewhere with normal internet access and pointing it at a real URL.
+Run a few real NPL transcripts through it with the official check, and turn every miss or false hit into a
+line in `tests/test_detection.py`.

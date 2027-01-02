@@ -15,7 +15,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from app.patterns import classify, PATTERNS  # noqa: E402
+from app.patterns import classify  # noqa: E402
 
 FIXTURE_PATH = os.path.join(os.path.dirname(__file__), "..", "fixtures", "labeled_moments.json")
 OUTPUT_PATH = os.path.join(os.path.dirname(__file__), "..", "bench_results", "detection.json")
@@ -36,7 +36,7 @@ def score():
         data = json.load(f)
     entries = data["entries"]
 
-    event_types = list(PATTERNS.keys())
+    event_types = list(F1_TARGETS)
     results = {}
 
     for event_type in event_types:

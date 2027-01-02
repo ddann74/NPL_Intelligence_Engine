@@ -47,7 +47,7 @@ def test_analyze_match_valid_url_returns_moments():
     assert body["key_moments_count"] == len(body["key_moments"])
     assert body["key_moments_count"] > 0
     # summary should reflect the actual counts, not be a static string.
-    assert str(body["key_moments_count"]) in body["summary"] or "total moments" in body["summary"]
+    assert str(body["key_moments_count"]) in body["summary"] or "total moment" in body["summary"]
 
 
 def test_analyze_match_invalid_url_returns_4xx():
